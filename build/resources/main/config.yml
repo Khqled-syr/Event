@@ -1,0 +1,55 @@
+# ========================================
+# HIDE AND SEEK SETTINGS
+# ========================================
+hideandseek:
+  enabled: true
+  min-players: 2
+  seeker-count: 1
+  seeker-size: 1.0
+  hider-size: 0.6
+  hide-time: 10
+  game-timer-minutes: 5
+
+  # Hider Effects
+  hider-jump-boost-level: 1
+  hider-speed-enabled: false
+  hider-speed-level: 1
+
+  # Seeker Effects
+  seeker-speed-enabled: false
+  seeker-speed-level: 1
+
+  # World Border Settings
+  worldborder-start-size: 200.0
+  worldborder-end-size: 20.0
+  worldborder-shrink-time: 300
+  worldborder-damage: 3.0
+
+  # Misc Settings
+  hide-nametags: true
+
+# ========================================
+# DEAD BY DAYLIGHT SETTINGS
+# ========================================
+deadbydaylight:
+  enabled: true
+  min-players: 2
+  down-time: 20
+  revive-time: 5
+  game-timer-minutes: 10
+  killer-freeze-time: 3
+  generator-repair-time: 5
+  generators-required: 1
+
+  # Medkit Settings
+  max-medkits: 5
+  medkit-spawn-interval: 60
+
+  # Misc Settings
+  hide-nametags: true
+
+# ========================================
+# GLOBAL SETTINGS
+# ========================================
+auto-teleport-on-join: true
+

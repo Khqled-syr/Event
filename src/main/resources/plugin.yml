@@ -1,0 +1,26 @@
+name: Event
+version: '1.0'
+main: net.mchangout.event.Event
+api-version: '1.21'
+authors: [ Levaii ]
+description: Core plugin!
+website: mchangout.net
+softdepend: [PlaceholderAPI]
+
+commands:
+  hs:
+    description: Hide and Seek commands
+    usage: /hs
+    permission: event.hs
+  dbd:
+    description: Dead by Daylight commands
+    usage: /dbd
+    permission: event.dbd
+
+permissions:
+  event.hs:
+    description: Allows use of Hide and Seek commands
+    default: op
+  event.dbd:
+    description: Allows use of Dead by Daylight commands
+    default: op
