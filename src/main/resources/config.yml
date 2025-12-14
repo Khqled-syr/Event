@@ -49,6 +49,98 @@ deadbydaylight:
   hide-nametags: true
 
 # ========================================
+# SCOREBOARD SETTINGS
+# ========================================
+scoreboard:
+  enabled: true
+  update-interval: 20  # Update every second (20 ticks)
+
+  # Lobby Scoreboard (when no game is running)
+  lobby:
+    title: "&c&lDead by Daylight"
+    lines:
+      - ""
+      - "&eAvailable Games:"
+      - "&f  • &eDead by Daylight"
+      - "&f  • &c&mHide and Seek"
+      - ""
+      - "&7Waiting for game..."
+      - ""
+      - "&6mchangout.net"
+
+  # Dead by Daylight Scoreboard (Spectators/Default)
+  dbd:
+    title: "&c&lDead by Daylight"
+    hide-empty-lines: true
+    lines:
+      - ""
+      - "&f&lTime"
+      - "  &a%event_dbd_time_left%"
+      - ""
+      - "&e&lGenerators: &a%event_dbd_generators_completed% &7/ &e%event_dbd_generators_required%"
+      - ""
+      - "&b&lSurvivors"
+      - "&aAlive: &f%event_dbd_survivors_alive%"
+      - "&eDowned: &f%event_dbd_survivors_downed%"
+      - "&2Escaped: &f%event_dbd_survivors_escaped%"
+      - ""
+      - "&4Killer: &c%event_dbd_killer_name%"
+      - ""
+      - "&6mchangout.net"
+
+  # Dead by Daylight - Survivor Scoreboard
+  dbd-survivor:
+    title: "&c&lDead by Daylight"
+    hide-empty-lines: true
+    lines:
+      - ""
+      - "&fTime: &a%event_dbd_time_left%"
+      - ""
+      - "&cHealth: %event_dbd_survivor_health_hearts%"
+      - " "
+      - "&e&lGenerators: &a%event_dbd_generators_completed% &7/ &e%event_dbd_generators_required%"
+      - " "
+      - "&aAlive: &f%event_dbd_survivors_alive%"
+      - "&eDowned: &f%event_dbd_survivors_downed%"
+      - "&2Escaped: &f%event_dbd_survivors_escaped%"
+      - "&4Killer: &c%event_dbd_killer_name%"
+      - " "
+      - "&6mchangout.net"
+
+  # Dead by Daylight - Killer Scoreboard
+  dbd-killer:
+    title: "&c&lDead by Daylight"
+    hide-empty-lines: true
+    lines:
+      - ""
+      - "&fTime: &a%event_dbd_time_left%"
+      - ""
+      - "&fEliminate all survivors!"
+      - ""
+      - "&eGenerators: &c%event_dbd_generators_completed% &7/ &e%event_dbd_generators_required% &acompleted"
+      - ""
+      - "&aAlive: &f%event_dbd_survivors_alive%"
+      - "&eDowned: &f%event_dbd_survivors_downed%"
+      - "&2Escaped: &f%event_dbd_survivors_escaped%"
+      - ""
+      - "&6mchangout.net"
+
+  # Hide and Seek Scoreboard
+  hs:
+    title: "&e&lHIDE AND SEEK"
+    lines:
+      - ""
+      - "&f⏱ Time Left: &a%event_hs_time_left%"
+      - ""
+      - "&f👥 Players:"
+      - "&e  Hiders: %event_hs_hiders%"
+      - "&c  Seekers: %event_hs_seekers%"
+      - ""
+      - "&7State: &f%event_hs_state%"
+      - ""
+      - "&6mchangout.net"
+
+# ========================================
 # GLOBAL SETTINGS
 # ========================================
 auto-teleport-on-join: true

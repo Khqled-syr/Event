@@ -24,6 +24,7 @@ public class Event extends JavaPlugin implements Listener {
 
     private HSManager hsManager;
     private DBDManager dbdManager;
+    private EventScoreboardManager scoreboardManager;
     private boolean hsEnabled;
     private boolean dbdEnabled;
     private boolean autoTeleport;
@@ -43,6 +44,15 @@ public class Event extends JavaPlugin implements Listener {
         if (dbdEnabled) {
             dbdManager = new DBDManager(this);
         }
+
+        // Register PlaceholderAPI expansion
+        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
+            new EventPlaceholders(this).register();
+            getLogger().info("PlaceholderAPI expansion registered!");
+        }
+
+        // Initialize scoreboard manager
+        scoreboardManager = new EventScoreboardManager(this);
     }
 
     @Override
@@ -53,6 +63,26 @@ public class Event extends JavaPlugin implements Listener {
         if (dbdManager != null) {
             dbdManager.cleanup();
         }
+        if (scoreboardManager != null) {
+            scoreboardManager.cleanup();
+        }
+    }
+
+    // Getter methods for managers
+    public HSManager getHsManager() {
+        return hsManager;
+    }
+
+    public DBDManager getDbdManager() {
+        return dbdManager;
+    }
+
+    public boolean isHsEnabled() {
+        return hsEnabled;
+    }
+
+    public boolean isDbdEnabled() {
+        return dbdEnabled;
     }
 
     @Override

@@ -1,104 +1,175 @@
-//package net.mchangout.event;
-//
-//import me.clip.placeholderapi.expansion.PlaceholderExpansion;
-//import org.bukkit.entity.Player;
-//import org.jetbrains.annotations.NotNull;
-//
-//public class EventPlaceholders extends PlaceholderExpansion {
-//
-//    private final Event plugin;
-//
-//    public EventPlaceholders(Event plugin) {
-//        this.plugin = plugin;
-//    }
-//
-//    @Override
-//    public @NotNull String getIdentifier() {
-//        return "event";
-//    }
-//
-//    @Override
-//    public @NotNull String getAuthor() {
-//        return "Levaii";
-//    }
-//
-//    @Override
-//    public @NotNull String getVersion() {
-//        return "1.0";
-//    }
-//
-//    @Override
-//    public boolean persist() {
-//        return true;
-//    }
-//
-//    @Override
-//    public String onPlaceholderRequest(Player player, @NotNull String params) {
-//
-//        // Hide and Seek placeholders
-//        if (params.startsWith("hs_")) {
-//            HSManager hsManager = plugin.getHsManager();
-//            if (hsManager == null) return "";
-//
-//            switch (params) {
-//                case "hs_state":
-//                    return hsManager.getState().name();
-//
-//                case "hs_hiders":
-//                    return String.valueOf(hsManager.getHidersAlive());
-//
-//                case "hs_seekers":
-//                    return String.valueOf(hsManager.getSeekersCount());
-//
-//                case "hs_time_left":
-//                    return formatTime(hsManager.getTimeLeft());
-//
-//                case "hs_time_left_seconds":
-//                    return String.valueOf(hsManager.getTimeLeft());
-//
-//                case "hs_is_seeker":
-//                    return player != null && hsManager.isSeeker(player.getUniqueId()) ? "true" : "false";
-//
-//                case "hs_is_hider":
-//                    return player != null && hsManager.isHider(player.getUniqueId()) ? "true" : "false";
-//
-//                case "hs_is_spectator":
-//                    return player != null && hsManager.isSpectator(player.getUniqueId()) ? "true" : "false";
-//
-//                case "hs_enabled":
-//                    return plugin.isHsEnabled() ? "Enabled" : "Disabled";
-//
-//                case "hs_players":
-//                    return String.valueOf(hsManager.getTotalPlayers());
-//            }
-//        }
-//
-//        // Dead by Daylight placeholders
-//        if (params.startsWith("dbd_")) {
-//            DBDManager dbdManager = plugin.getDbdManager();
-//            if (dbdManager == null) return "";
-//
-//            switch (params) {
-//                case "dbd_state":
-//                    return dbdManager.getState().name();
-//
-//                case "dbd_survivors_alive":
-//                    return String.valueOf(dbdManager.getSurvivorsAlive());
-//
-//                case "dbd_survivors_downed":
-//                    return String.valueOf(dbdManager.getSurvivorsDowned());
-//
-//                case "dbd_survivors_escaped":
-//                    return String.valueOf(dbdManager.getEscapedCount());
-//
-//                case "dbd_generators_completed":
-//                    return String.valueOf(dbdManager.getGeneratorsCompleted());
-//
-//                case "dbd_generators_required":
-//                    return String.valueOf(dbdManager.getGeneratorsRequired());
-//
-//                case "dbd_generators_left":
-//                    return String.valueOf(dbdManager.getGeneratorsRequired() - dbdManager.getGeneratorsCompleted());
+package net.mchangout.event;
+
+import me.clip.placeholderapi.expansion.PlaceholderExpansion;
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
+
+public class EventPlaceholders extends PlaceholderExpansion {
+
+    private final Event plugin;
+
+    public EventPlaceholders(Event plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public @NotNull String getIdentifier() {
+        return "event";
+    }
+
+    @Override
+    public @NotNull String getAuthor() {
+        return "Levaii";
+    }
+
+    @Override
+    public @NotNull String getVersion() {
+        return "1.0";
+    }
+
+    @Override
+    public boolean persist() {
+        return true;
+    }
+
+    @Override
+    public String onPlaceholderRequest(Player player, @NotNull String params) {
+
+        // Hide and Seek placeholders
+        if (params.startsWith("hs_")) {
+            HSManager hsManager = plugin.getHsManager();
+            if (hsManager == null) return "";
+
+            switch (params) {
+                case "hs_state":
+                    return hsManager.getState().name();
+
+                case "hs_hiders":
+                    return String.valueOf(hsManager.getHidersAlive());
+
+                case "hs_seekers":
+                    return String.valueOf(hsManager.getSeekersCount());
+
+                case "hs_time_left":
+                    return formatTime(hsManager.getTimeLeft());
+
+                case "hs_time_left_seconds":
+                    return String.valueOf(hsManager.getTimeLeft());
+
+                case "hs_is_seeker":
+                    return player != null && hsManager.isSeeker(player.getUniqueId()) ? "true" : "false";
+
+                case "hs_is_hider":
+                    return player != null && hsManager.isHider(player.getUniqueId()) ? "true" : "false";
+
+                case "hs_is_spectator":
+                    return player != null && hsManager.isSpectator(player.getUniqueId()) ? "true" : "false";
+
+                case "hs_enabled":
+                    return plugin.isHsEnabled() ? "Enabled" : "Disabled";
+
+                case "hs_players":
+                    return String.valueOf(hsManager.getTotalPlayers());
+            }
+        }
+
+        // Dead by Daylight placeholders
+        if (params.startsWith("dbd_")) {
+            DBDManager dbdManager = plugin.getDbdManager();
+            if (dbdManager == null) return "";
+
+            switch (params) {
+                case "dbd_state":
+                    return dbdManager.getState().name();
+
+                case "dbd_survivors_alive":
+                    return String.valueOf(dbdManager.getSurvivorsAlive());
+
+                case "dbd_survivors_downed":
+                    return String.valueOf(dbdManager.getSurvivorsDowned());
+
+                case "dbd_survivors_escaped":
+                    return String.valueOf(dbdManager.getEscapedCount());
+
+                case "dbd_generators_completed":
+                    return String.valueOf(dbdManager.getGeneratorsCompleted());
+
+                case "dbd_generators_required":
+                    return String.valueOf(dbdManager.getGeneratorsRequired());
+
+                case "dbd_generators_left":
+                    return String.valueOf(dbdManager.getGeneratorsRequired() - dbdManager.getGeneratorsCompleted());
+
+                case "dbd_time_left":
+                    return dbdManager.getTimeRemaining();
+
+                case "dbd_time_left_seconds":
+                    return String.valueOf(dbdManager.getTimeRemainingSeconds());
+
+                case "dbd_is_killer":
+                    return player != null && dbdManager.isKiller(player.getUniqueId()) ? "true" : "false";
+
+                case "dbd_is_survivor":
+                    return player != null && dbdManager.isSurvivor(player.getUniqueId()) ? "true" : "false";
+
+                case "dbd_is_spectator":
+                    return player != null && dbdManager.isSpectator(player.getUniqueId()) ? "true" : "false";
+
+                case "dbd_is_downed":
+                    return player != null && dbdManager.isPlayerDowned(player.getUniqueId()) ? "true" : "false";
+
+                case "dbd_enabled":
+                    return plugin.isDbdEnabled() ? "Enabled" : "Disabled";
+
+                case "dbd_total_survivors":
+                    return String.valueOf(dbdManager.getTotalSurvivors());
+
+                case "dbd_killer_name":
+                    return dbdManager.getKillerName();
+
+                case "dbd_survivor_health":
+                    if (player != null) {
+                        return String.valueOf(dbdManager.getSurvivorHealth(player.getUniqueId()));
+                    }
+                    return "0";
+
+                case "dbd_survivor_health_hearts":
+                    if (player != null && dbdManager.isSurvivor(player.getUniqueId())) {
+                        int health = dbdManager.getSurvivorHealth(player.getUniqueId());
+                        int maxHealth = dbdManager.getSurvivorMaxHealth();
+                        return formatHealthHearts(health, maxHealth);
+                    }
+                    return "";
+
+                case "dbd_is_running":
+                    return dbdManager.isRunning() ? "true" : "false";
+
+                case "dbd_is_lobby":
+                    return dbdManager.isLobby() ? "true" : "false";
+            }
+        }
+
+        return null;
+    }
+
+    private String formatTime(int seconds) {
+        int minutes = seconds / 60;
+        int secs = seconds % 60;
+        return String.format("%02d:%02d", minutes, secs);
+    }
+
+    private String formatHealthHearts(int health, int maxHealth) {
+        StringBuilder hearts = new StringBuilder();
+        for (int i = 1; i <= maxHealth; i++) {
+            if (i <= health) {
+                hearts.append("§c❤"); // Red filled heart for current health
+            } else {
+                hearts.append("§7❤"); // Gray heart for lost health
+            }
+        }
+        return hearts.toString();
+    }
+}
 //
 //                case "dbd_time_left":
 //                    return formatTime(dbdManager.getTimeLeft());

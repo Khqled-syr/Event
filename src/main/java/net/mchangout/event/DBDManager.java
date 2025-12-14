@@ -33,6 +33,8 @@ public class DBDManager {
     private final Map<UUID, BossBar> playerBossBars = new HashMap<>();
     private final Map<UUID, Location> playersWorkingOnGen = new HashMap<>();
     private final Map<UUID, Long> genStartTimes = new HashMap<>();
+    private final Map<Location, Long> generatorLastWorkedOn = new HashMap<>();
+    private BukkitTask generatorDecayTask;
     private GameState state = GameState.LOBBY;
     private BukkitTask gameTask;
     private BukkitTask actionBarTask;
@@ -74,6 +76,9 @@ public class DBDManager {
     private int survivorMaxHealth = 3;
     private final Map<UUID, Long> killerHitCooldowns = new HashMap<>();
     private static final long HIT_COOLDOWN_MS = 2000;
+    private final Map<UUID, Long> medkitUseStart = new HashMap<>();
+    private final Map<UUID, BukkitTask> medkitUseTasks = new HashMap<>();
+    private static final int MEDKIT_USE_TIME_SECONDS = 4; // 4 seconds to use medkit
     private final Map<UUID, Long> lastHitTime = new HashMap<>();
     private final Map<UUID, BukkitTask> hideHPTasks = new HashMap<>();
     private static final long HP_VISIBILITY_MS = 3000;
@@ -730,16 +735,19 @@ public class DBDManager {
                     return;
                 }
 
+                // Send chat message to everyone showing countdown
+                String countdownMessage = ChatColor.YELLOW + "Killer released in " + ChatColor.GOLD + timeLeft + ChatColor.YELLOW + (timeLeft == 1 ? " second" : " seconds");
+
                 Player kp = Bukkit.getPlayer(killer);
                 if (kp != null) {
-                    kp.sendTitle(ChatColor.RED + "FROZEN", ChatColor.YELLOW + "" + timeLeft + " seconds", 0, 25, 5);
+                    kp.sendMessage(countdownMessage);
                     kp.playSound(kp.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.5f, 1.0f);
                 }
 
                 for (UUID survivorId : survivors) {
                     Player survivor = Bukkit.getPlayer(survivorId);
                     if (survivor != null) {
-                        survivor.sendTitle("", ChatColor.YELLOW + "Killer frozen: " + timeLeft + "s", 0, 25, 5);
+                        survivor.sendMessage(countdownMessage);
                         survivor.playSound(survivor.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.3f, 1.2f);
                     }
                 }
@@ -769,6 +777,7 @@ public class DBDManager {
         startGameTimer();
         startMedkitSpawner();
         startHPEnforcer();
+        startGeneratorDecay();
 
         for (UUID uuid : survivors) {
             survivorHealth.put(uuid, survivorMaxHealth);
@@ -951,6 +960,7 @@ public class DBDManager {
         playersOnGenerator.clear();
         playersWorkingOnGen.clear();
         genStartTimes.clear();
+        generatorLastWorkedOn.clear();
 
         Bukkit.broadcastMessage(reason);
 
@@ -969,8 +979,7 @@ public class DBDManager {
             p.setInvulnerable(false);
             p.setCollidable(true);
 
-            p.setSneaking(false);
-            p.setSwimming(false);
+            // Reset pose
             p.setPose(org.bukkit.entity.Pose.STANDING, true);
 
             p.setWalkSpeed(0.2f);
@@ -1069,6 +1078,60 @@ public class DBDManager {
                 }
             }
         }.runTaskTimer(plugin, 20L, 20L); // Run every second
+    }
+
+    private void startGeneratorDecay() {
+        generatorDecayTask = new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (state != GameState.RUNNING) {
+                    cancel();
+                    return;
+                }
+
+                long currentTime = System.currentTimeMillis();
+
+                for (Map.Entry<Location, GeneratorState> entry : generators.entrySet()) {
+                    Location genLoc = entry.getKey();
+                    GeneratorState gen = entry.getValue();
+
+                    // Skip completed generators
+                    if (gen.completed) continue;
+
+                    // Skip generators currently being worked on
+                    Set<UUID> workingPlayers = playersOnGenerator.get(genLoc);
+                    if (workingPlayers != null && !workingPlayers.isEmpty()) continue;
+
+                    // Check if generator has been abandoned (no one worked on it for 3 seconds)
+                    Long lastWorked = generatorLastWorkedOn.get(genLoc);
+                    if (lastWorked == null) continue; // Never been worked on
+
+                    long timeSinceLastWork = currentTime - lastWorked;
+                    if (timeSinceLastWork < 3000) continue; // Give 3 seconds grace period
+
+                    // Decay the generator progress
+                    if (gen.progress > 0) {
+                        // Decay rate: loses 10% per second (takes 10 seconds to fully decay)
+                        double decayAmount = 0.10;
+                        gen.progress = Math.max(0.0, gen.progress - decayAmount);
+
+                        // Update hologram to show decay
+                        updateGeneratorHologramVisibility();
+
+                        // Visual feedback - smoke particles when decaying
+                        if (gen.progress > 0 && gen.progress % 0.2 < 0.11) { // Every ~20% decay
+                            genLoc.getWorld().spawnParticle(Particle.SMOKE,
+                                genLoc.clone().add(0.5, 1, 0.5), 5, 0.3, 0.3, 0.3, 0.02);
+                        }
+
+                        // If fully decayed, remove from tracking
+                        if (gen.progress <= 0) {
+                            generatorLastWorkedOn.remove(genLoc);
+                        }
+                    }
+                }
+            }
+        }.runTaskTimer(plugin, 20L, 20L); // Run every second (1 second = 20 ticks)
     }
 
     private void startMedkitSpawner() {
@@ -1185,17 +1248,18 @@ public class DBDManager {
             ItemStack medkit = new ItemStack(Material.GOLDEN_APPLE);
             org.bukkit.inventory.meta.ItemMeta meta = medkit.getItemMeta();
             if (meta != null) {
-                meta.setDisplayName(ChatColor.GREEN + "" + ChatColor.BOLD + "MEDKIT");
-                meta.setLore(Arrays.asList(
-                    ChatColor.GRAY + "Right-click to heal 1 health",
-                    ChatColor.RED + "Use when bleeding!"
-                ));
+            meta.setDisplayName(ChatColor.GREEN + "" + ChatColor.BOLD + "MEDKIT");
+            meta.setLore(Arrays.asList(
+                ChatColor.GRAY + "Right-click and hold SHIFT to heal",
+                ChatColor.YELLOW + "Takes 4 seconds to use",
+                ChatColor.RED + "Use when bleeding!"
+            ));
                 medkit.setItemMeta(meta);
             }
 
             player.getInventory().addItem(medkit);
             player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1.0f, 1.0f);
-            player.sendMessage(ChatColor.GREEN + "You picked up a medkit! Right-click to heal.");
+            player.sendMessage(ChatColor.GREEN + "You picked up a medkit! Right-click and hold SHIFT to heal.");
             removeMedkit(nearestMedkit);
         }
     }
@@ -1205,6 +1269,13 @@ public class DBDManager {
         if (!survivors.contains(player.getUniqueId())) return;
 
         UUID uuid = player.getUniqueId();
+
+        // Check if already using medkit
+        if (medkitUseStart.containsKey(uuid)) {
+            player.sendMessage(ChatColor.RED + "You are already using a medkit!");
+            return;
+        }
+
         Integer health = survivorHealth.getOrDefault(uuid, survivorMaxHealth);
 
         if (health >= survivorMaxHealth) {
@@ -1218,22 +1289,106 @@ public class DBDManager {
             heldItem.getItemMeta().hasDisplayName() &&
             heldItem.getItemMeta().getDisplayName().contains("MEDKIT")) {
 
-            survivorHealth.put(uuid, health + 1);
-            heldItem.setAmount(heldItem.getAmount() - 1);
+            // Start medkit usage
+            medkitUseStart.put(uuid, System.currentTimeMillis());
+            player.sendMessage(ChatColor.YELLOW + "Using medkit... Hold SHIFT!");
 
-            int newHealth = survivorHealth.get(uuid);
-            updateHealthDisplay(player, newHealth);
+            BukkitTask healingTask = new BukkitRunnable() {
+                int ticksPassed = 0;
+                final int totalTicks = MEDKIT_USE_TIME_SECONDS * 20; // 4 seconds = 80 ticks
 
-            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_BURP, 1.0f, 1.0f);
-            player.spawnParticle(Particle.HEART, player.getLocation().add(0, 1, 0), 10, 0.5, 0.5, 0.5, 0);
+                @Override
+                public void run() {
+                    // Check if player still exists and is in game
+                    if (!medkitUseStart.containsKey(uuid) || state != GameState.RUNNING) {
+                        cancel();
+                        medkitUseTasks.remove(uuid);
+                        return;
+                    }
 
-            if (newHealth >= survivorMaxHealth) {
-                player.sendMessage(ChatColor.GREEN + "Fully healed! Health: " + survivorMaxHealth + "/" + survivorMaxHealth);
-                player.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
-                player.removePotionEffect(org.bukkit.potion.PotionEffectType.JUMP_BOOST);
-            } else {
-                player.sendMessage(ChatColor.YELLOW + "Healing... Health: " + newHealth + "/" + survivorMaxHealth);
-                applySurvivorEffects(player, newHealth);
+                    Player p = Bukkit.getPlayer(uuid);
+                    if (p == null || !p.isOnline()) {
+                        medkitUseStart.remove(uuid);
+                        medkitUseTasks.remove(uuid);
+                        cancel();
+                        return;
+                    }
+
+                    // Check if player stopped sneaking
+                    if (!p.isSneaking()) {
+                        p.sendMessage(ChatColor.RED + "Medkit usage cancelled! You stopped sneaking!");
+                        medkitUseStart.remove(uuid);
+                        medkitUseTasks.remove(uuid);
+                        cancel();
+                        return;
+                    }
+
+                    ticksPassed++;
+
+                    // Visual feedback every 10 ticks (0.5 seconds)
+                    if (ticksPassed % 10 == 0) {
+                        p.spawnParticle(Particle.HEART, p.getLocation().add(0, 2, 0), 2, 0.3, 0.3, 0.3, 0);
+                        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HARP, 0.3f, 1.5f);
+                    }
+
+                    // Progress bar in action bar
+                    double progress = (double) ticksPassed / totalTicks;
+                    int percentage = (int) (progress * 100);
+                    int filled = (int) (progress * 20);
+
+                    String bar = ChatColor.GREEN + "[";
+                    for (int i = 0; i < 20; i++) {
+                        bar += (i < filled) ? "█" : "░";
+                    }
+                    bar += "] " + ChatColor.YELLOW + percentage + "%";
+                    p.sendActionBar(bar);
+
+                    // Complete healing
+                    if (ticksPassed >= totalTicks) {
+                        Integer currentHealth = survivorHealth.getOrDefault(uuid, survivorMaxHealth);
+                        survivorHealth.put(uuid, currentHealth + 1);
+
+                        // Remove one medkit from inventory
+                        ItemStack medkitItem = p.getInventory().getItemInMainHand();
+                        medkitItem.setAmount(medkitItem.getAmount() - 1);
+
+                        int newHealth = survivorHealth.get(uuid);
+                        updateHealthDisplay(p, newHealth);
+
+                        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
+                        p.spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 20, 0.5, 0.5, 0.5, 0.1);
+
+                        if (newHealth >= survivorMaxHealth) {
+                            p.sendMessage(ChatColor.GREEN + "Fully healed! Health: " + survivorMaxHealth + "/" + survivorMaxHealth);
+                            p.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
+                            p.removePotionEffect(org.bukkit.potion.PotionEffectType.JUMP_BOOST);
+                        } else {
+                            p.sendMessage(ChatColor.YELLOW + "+ Healing complete! Health: " + newHealth + "/" + survivorMaxHealth);
+                            applySurvivorEffects(p, newHealth);
+                        }
+
+                        medkitUseStart.remove(uuid);
+                        medkitUseTasks.remove(uuid);
+                        cancel();
+                    }
+                }
+            }.runTaskTimer(plugin, 0L, 1L);
+
+            medkitUseTasks.put(uuid, healingTask);
+        }
+    }
+
+    // Cancel medkit usage if player takes damage or moves
+    public void cancelMedkitUse(UUID uuid) {
+        if (medkitUseStart.containsKey(uuid)) {
+            medkitUseStart.remove(uuid);
+            BukkitTask task = medkitUseTasks.remove(uuid);
+            if (task != null) {
+                task.cancel();
+            }
+            Player player = Bukkit.getPlayer(uuid);
+            if (player != null) {
+                player.sendMessage(ChatColor.RED + "Medkit usage interrupted!");
             }
         }
     }
@@ -1455,6 +1610,9 @@ public class DBDManager {
         if (!survivors.contains(victim.getUniqueId())) return true;
         if (downedPlayers.containsKey(victim.getUniqueId())) return true;
 
+        // Cancel medkit usage if victim was using one
+        cancelMedkitUse(victim.getUniqueId());
+
         // Check killer hit cooldown
         UUID killerId = damager.getUniqueId();
         if (killerHitCooldowns.containsKey(killerId)) {
@@ -1609,7 +1767,6 @@ public class DBDManager {
         victim.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, Integer.MAX_VALUE, 255, false, false, false));
         victim.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.MINING_FATIGUE, Integer.MAX_VALUE, 255, false, false, false));
         victim.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.JUMP_BOOST, Integer.MAX_VALUE, -10, false, false, false));
-        victim.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.LEVITATION, Integer.MAX_VALUE, 128, false, false, false));
         victim.setWalkSpeed(0.0f);
         victim.setFlySpeed(0.0f);
         victim.setAllowFlight(false);
@@ -1617,27 +1774,23 @@ public class DBDManager {
 
         updateTablist();
 
-        // Force swimming pose to lay down
-        victim.setSwimming(true);
+        // Use pose to lay down without swimming animation (prevents screen jumping)
         victim.setPose(org.bukkit.entity.Pose.SWIMMING, true);
 
-        BukkitRunnable swimTask = new BukkitRunnable() {
+        BukkitRunnable poseTask = new BukkitRunnable() {
             @Override
             public void run() {
                 if (!downedPlayers.containsKey(victim.getUniqueId()) || state != GameState.RUNNING) {
                     cancel();
                     return;
                 }
-                // Continuously enforce swimming pose
-                if (!victim.isSwimming()) {
-                    victim.setSwimming(true);
-                }
+                // Keep pose enforced
                 if (victim.getPose() != org.bukkit.entity.Pose.SWIMMING) {
                     victim.setPose(org.bukkit.entity.Pose.SWIMMING, true);
                 }
             }
         };
-        swimTask.runTaskTimer(plugin, 0L, 1L);
+        poseTask.runTaskTimer(plugin, 0L, 5L); // Check every 5 ticks instead of 1
 
         new BukkitRunnable() {
             int timeLeft = downTime;
@@ -1645,13 +1798,13 @@ public class DBDManager {
             @Override
             public void run() {
                 if (state != GameState.RUNNING || !downedPlayers.containsKey(victim.getUniqueId())) {
-                    swimTask.cancel();
+                    poseTask.cancel();
                     cancel();
                     return;
                 }
 
                 if (timeLeft <= 0) {
-                    swimTask.cancel();
+                    poseTask.cancel();
                     killPlayer(victim);
                     cancel();
                     return;
@@ -1727,8 +1880,7 @@ public class DBDManager {
         downedPlayers.remove(victim.getUniqueId());
         spectators.add(victim.getUniqueId());
 
-        victim.setSneaking(false);
-        victim.setSwimming(false);
+        // Reset pose to standing
         victim.setPose(org.bukkit.entity.Pose.STANDING, true);
 
         // Remove ALL effects
@@ -1736,7 +1888,6 @@ public class DBDManager {
         victim.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
         victim.removePotionEffect(org.bukkit.potion.PotionEffectType.MINING_FATIGUE);
         victim.removePotionEffect(org.bukkit.potion.PotionEffectType.JUMP_BOOST);
-        victim.removePotionEffect(org.bukkit.potion.PotionEffectType.LEVITATION);
 
         victim.setWalkSpeed(0.2f);
         victim.setFlySpeed(0.1f);
@@ -1894,8 +2045,7 @@ public class DBDManager {
                     reviveStartTimes.remove(downed.getUniqueId());
                     removeReviveHologram(downed.getUniqueId());
 
-                    downed.setSneaking(false);
-                    downed.setSwimming(false);
+                    // Reset pose to standing
                     downed.setPose(org.bukkit.entity.Pose.STANDING, true);
 
                     // Remove ALL downed effects
@@ -1903,7 +2053,6 @@ public class DBDManager {
                     downed.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
                     downed.removePotionEffect(org.bukkit.potion.PotionEffectType.MINING_FATIGUE);
                     downed.removePotionEffect(org.bukkit.potion.PotionEffectType.JUMP_BOOST);
-                    downed.removePotionEffect(org.bukkit.potion.PotionEffectType.LEVITATION);
 
                     downed.setWalkSpeed(0.2f);
                     downed.setFlySpeed(0.1f);
@@ -2068,10 +2217,11 @@ public class DBDManager {
             if (playersOnGenerator.get(genLoc).isEmpty()) {
                 playersOnGenerator.remove(genLoc);
             }
+            // Only send message if player was actually repairing
+            removePlayerBossBar(player.getUniqueId());
+            removeRepairHologram(player.getUniqueId());
+            player.sendMessage(ChatColor.RED + "Generator repair cancelled!");
         }
-        removePlayerBossBar(player.getUniqueId());
-        removeRepairHologram(player.getUniqueId());
-        player.sendMessage(ChatColor.RED + "Generator repair cancelled!");
     }
 
     public void handleDeath(Player player) {
@@ -2220,6 +2370,9 @@ public class DBDManager {
     }
 
     private void startGeneratorRepair(Location genLoc, GeneratorState gen) {
+        // Mark this generator as being worked on
+        generatorLastWorkedOn.put(genLoc, System.currentTimeMillis());
+
         new BukkitRunnable() {
             double progress = gen.progress;
 
@@ -2236,6 +2389,9 @@ public class DBDManager {
                     cancel();
                     return;
                 }
+
+                // Update last worked time
+                generatorLastWorkedOn.put(genLoc, System.currentTimeMillis());
 
                 for (UUID playerId : new HashSet<>(workingPlayers)) {
                     Player p = Bukkit.getPlayer(playerId);
@@ -2348,6 +2504,9 @@ public class DBDManager {
         if (hpEnforcerTask != null && !hpEnforcerTask.isCancelled()) {
             hpEnforcerTask.cancel();
         }
+        if (generatorDecayTask != null && !generatorDecayTask.isCancelled()) {
+            generatorDecayTask.cancel();
+        }
         cancelAutoStart();
 
         for (ArmorStand hologram : generatorHolograms.values()) {
@@ -2362,6 +2521,81 @@ public class DBDManager {
         }
 
         clearAllMedkits();
+    }
+
+    // Getter methods for PlaceholderAPI
+    public GameState getState() {
+        return state;
+    }
+
+    public int getSurvivorsAlive() {
+        int count = 0;
+        for (UUID survivorId : survivors) {
+            if (!downedPlayers.containsKey(survivorId) && !spectators.contains(survivorId) && !escapedPlayers.contains(survivorId)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public int getSurvivorsDowned() {
+        return downedPlayers.size();
+    }
+
+    public int getEscapedCount() {
+        return escapedPlayers.size();
+    }
+
+    public int getGeneratorsCompleted() {
+        int count = 0;
+        for (GeneratorState gen : generators.values()) {
+            if (gen.completed) count++;
+        }
+        return count;
+    }
+
+    public int getGeneratorsRequired() {
+        return gensRequired;
+    }
+
+    public int getTotalSurvivors() {
+        return survivors.size();
+    }
+
+    public boolean isSurvivor(UUID uuid) {
+        return survivors.contains(uuid);
+    }
+
+    public String getTimeRemaining() {
+        if (state != GameState.RUNNING) return "";
+        long elapsed = (System.currentTimeMillis() - gameStartTime) / 1000;
+        long remaining = (gameTimeMinutes * 60) - elapsed;
+        if (remaining < 0) remaining = 0;
+
+        long minutes = remaining / 60;
+        long seconds = remaining % 60;
+        return String.format("%02d:%02d", minutes, seconds);
+    }
+
+    public int getTimeRemainingSeconds() {
+        if (state != GameState.RUNNING) return 0;
+        long elapsed = (System.currentTimeMillis() - gameStartTime) / 1000;
+        long remaining = (gameTimeMinutes * 60) - elapsed;
+        return (int) Math.max(0, remaining);
+    }
+
+    public String getKillerName() {
+        if (killer == null) return "";
+        Player killerPlayer = Bukkit.getPlayer(killer);
+        return killerPlayer != null ? killerPlayer.getName() : "Unknown";
+    }
+
+    public int getSurvivorHealth(UUID uuid) {
+        return survivorHealth.getOrDefault(uuid, survivorMaxHealth);
+    }
+
+    public int getSurvivorMaxHealth() {
+        return survivorMaxHealth;
     }
 }
 
