@@ -434,6 +434,17 @@ public class Event extends JavaPlugin implements Listener {
         }
     }
 
+    @EventHandler
+    public void onPlayerInteractEntity(org.bukkit.event.player.PlayerInteractEntityEvent e) {
+        if (dbdEnabled && dbdManager != null) {
+            Player clicker = e.getPlayer();
+            if (e.getRightClicked() instanceof Player) {
+                Player clicked = (Player) e.getRightClicked();
+                dbdManager.handlePlayerRightClick(clicker, clicked);
+            }
+        }
+    }
+
     private boolean handleDBDCommand(CommandSender sender, String[] args) {
         if (!dbdEnabled) {
             sender.sendMessage(ChatColor.RED + "Dead by Daylight is disabled in config");
@@ -453,6 +464,7 @@ public class Event extends JavaPlugin implements Listener {
             sender.sendMessage(ChatColor.GRAY + "/dbd setminplayers <count> - Set min players");
             sender.sendMessage(ChatColor.GRAY + "/dbd setkillerfreezetime <seconds> - Set killer freeze time");
             sender.sendMessage(ChatColor.GRAY + "/dbd setsurvivorhealth <hits> - Set survivor max health");
+            sender.sendMessage(ChatColor.GRAY + "/dbd sethitcooldown <milliseconds> - Set killer hit cooldown");
             sender.sendMessage(ChatColor.GRAY + "/dbd setgentime <seconds> - Set generator repair time");
             sender.sendMessage(ChatColor.GRAY + "/dbd setgensrequired <count> - Set generators needed");
             sender.sendMessage(ChatColor.GRAY + "/dbd addgen - Add generator at your location");
@@ -594,6 +606,17 @@ public class Event extends JavaPlugin implements Listener {
                     sender.sendMessage(ChatColor.RED + "Invalid number");
                 }
                 return true;
+            case "sethitcooldown":
+                if (args.length < 2) {
+                    sender.sendMessage(ChatColor.RED + "Usage: /dbd sethitcooldown <milliseconds>");
+                    return true;
+                }
+                try {
+                    dbdManager.setHitCooldown(sender, Integer.parseInt(args[1]));
+                } catch (NumberFormatException e) {
+                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                }
+                return true;
             case "addgen":
                 if (!(sender instanceof Player)) {
                     sender.sendMessage(ChatColor.RED + "Only players");
@@ -652,7 +675,7 @@ public class Event extends JavaPlugin implements Listener {
                     "setspawn", "setgamestart", "setexitportalpos1", "setexitportalpos2",
                     "setarenacorner1", "setarenacorner2",
                     "setdowntime", "setrevivetime", "settimer", "setminplayers", "setkillerfreezetime",
-                    "setsurvivorhealth", "setgentime", "setgensrequired", "addgen", "removegen", "cleargens", "start", "stop"
+                    "setsurvivorhealth", "sethitcooldown", "setgentime", "setgensrequired", "addgen", "removegen", "cleargens", "start", "stop"
                 );
                 String input = args[0].toLowerCase();
                 for (String sub : subcommands) {

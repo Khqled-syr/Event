@@ -69,13 +69,15 @@ public class DBDManager {
     private final Set<Location> medkitSpawnLocations = new HashSet<>();
     private final Map<Location, ArmorStand> medkitStands = new HashMap<>();
     private BukkitTask medkitSpawnTask;
+    private final Map<UUID, UUID> carryingPlayers = new HashMap<>(); // carrier -> downed player
+    private final Map<UUID, UUID> beingCarried = new HashMap<>(); // downed player -> carrier
     private int maxMedkitsInMap = 5;
     private int medkitSpawnInterval = 60;
     private BukkitTask autoStartTask;
     private boolean isCountingDown = false;
     private int survivorMaxHealth = 3;
     private final Map<UUID, Long> killerHitCooldowns = new HashMap<>();
-    private static final long HIT_COOLDOWN_MS = 2000;
+    private long hitCooldownMs = 2000;
     private final Map<UUID, Long> medkitUseStart = new HashMap<>();
     private final Map<UUID, BukkitTask> medkitUseTasks = new HashMap<>();
     private static final int MEDKIT_USE_TIME_SECONDS = 4; // 4 seconds to use medkit
@@ -116,6 +118,7 @@ public class DBDManager {
         this.maxMedkitsInMap = plugin.getConfig().getInt("deadbydaylight.max-medkits", 5);
         this.medkitSpawnInterval = plugin.getConfig().getInt("deadbydaylight.medkit-spawn-interval", 60);
         this.survivorMaxHealth = plugin.getConfig().getInt("deadbydaylight.survivor-max-health", 3);
+        this.hitCooldownMs = plugin.getConfig().getLong("deadbydaylight.hit-cooldown-ms", 2000);
         setupTeam();
         loadGenerators();
     }
@@ -309,6 +312,13 @@ public class DBDManager {
         plugin.getConfig().set("deadbydaylight.survivor-max-health", health);
         plugin.saveConfig();
         sender.sendMessage(ChatColor.GREEN + "Survivor max health set to " + health + " hits");
+    }
+
+    public void setHitCooldown(CommandSender sender, int milliseconds) {
+        hitCooldownMs = milliseconds;
+        plugin.getConfig().set("deadbydaylight.hit-cooldown-ms", milliseconds);
+        plugin.saveConfig();
+        sender.sendMessage(ChatColor.GREEN + "Killer hit cooldown set to " + milliseconds + " ms (" + (milliseconds / 1000.0) + " seconds)");
     }
 
     public void setExitPortalPos1(Player p) {
@@ -962,6 +972,17 @@ public class DBDManager {
         genStartTimes.clear();
         generatorLastWorkedOn.clear();
 
+        // Cleanup carrying system
+        for (UUID carrierUUID : new HashSet<>(carryingPlayers.keySet())) {
+            Player carrier = Bukkit.getPlayer(carrierUUID);
+            if (carrier != null) {
+                carrier.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
+                carrier.eject(); // Eject any passengers
+            }
+        }
+        carryingPlayers.clear();
+        beingCarried.clear();
+
         Bukkit.broadcastMessage(reason);
 
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -1270,12 +1291,22 @@ public class DBDManager {
 
         UUID uuid = player.getUniqueId();
 
+        // Check if holding a medkit FIRST
+        ItemStack heldItem = player.getInventory().getItemInMainHand();
+        if (heldItem.getType() != Material.GOLDEN_APPLE ||
+            !heldItem.hasItemMeta() ||
+            !heldItem.getItemMeta().hasDisplayName() ||
+            !heldItem.getItemMeta().getDisplayName().contains("MEDKIT")) {
+            return; // Not holding a medkit, silently return
+        }
+
         // Check if already using medkit
         if (medkitUseStart.containsKey(uuid)) {
             player.sendMessage(ChatColor.RED + "You are already using a medkit!");
             return;
         }
 
+        // Check health
         Integer health = survivorHealth.getOrDefault(uuid, survivorMaxHealth);
 
         if (health >= survivorMaxHealth) {
@@ -1283,17 +1314,12 @@ public class DBDManager {
             return;
         }
 
-        ItemStack heldItem = player.getInventory().getItemInMainHand();
-        if (heldItem.getType() == Material.GOLDEN_APPLE &&
-            heldItem.hasItemMeta() &&
-            heldItem.getItemMeta().hasDisplayName() &&
-            heldItem.getItemMeta().getDisplayName().contains("MEDKIT")) {
+        // Now we know they're holding a medkit and need healing
+        // Start medkit usage
+        medkitUseStart.put(uuid, System.currentTimeMillis());
+        player.sendMessage(ChatColor.YELLOW + "Using medkit... Hold SHIFT!");
 
-            // Start medkit usage
-            medkitUseStart.put(uuid, System.currentTimeMillis());
-            player.sendMessage(ChatColor.YELLOW + "Using medkit... Hold SHIFT!");
-
-            BukkitTask healingTask = new BukkitRunnable() {
+        BukkitTask healingTask = new BukkitRunnable() {
                 int ticksPassed = 0;
                 final int totalTicks = MEDKIT_USE_TIME_SECONDS * 20; // 4 seconds = 80 ticks
 
@@ -1375,7 +1401,6 @@ public class DBDManager {
             }.runTaskTimer(plugin, 0L, 1L);
 
             medkitUseTasks.put(uuid, healingTask);
-        }
     }
 
     // Cancel medkit usage if player takes damage or moves
@@ -1616,7 +1641,7 @@ public class DBDManager {
         // Check killer hit cooldown
         UUID killerId = damager.getUniqueId();
         if (killerHitCooldowns.containsKey(killerId)) {
-            long timeLeft = HIT_COOLDOWN_MS - (System.currentTimeMillis() - killerHitCooldowns.get(killerId));
+            long timeLeft = hitCooldownMs - (System.currentTimeMillis() - killerHitCooldowns.get(killerId));
             if (timeLeft > 0) {
                 damager.sendMessage(ChatColor.RED + "Cooldown! Wait " + String.format("%.1f", timeLeft / 1000.0) + "s");
                 return true;
@@ -1720,9 +1745,28 @@ public class DBDManager {
     }
 
     private void downPlayer(Player victim) {
-        if (downedPlayers.containsKey(victim.getUniqueId())) {
+        UUID victimUUID = victim.getUniqueId();
+
+        if (downedPlayers.containsKey(victimUUID)) {
             killPlayer(victim);
             return;
+        }
+
+        // Cleanup carrying system - drop if being carried
+        if (beingCarried.containsKey(victimUUID)) {
+            UUID carrierUUID = beingCarried.remove(victimUUID);
+            carryingPlayers.remove(carrierUUID);
+            Player carrier = Bukkit.getPlayer(carrierUUID);
+            if (carrier != null) {
+                carrier.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
+                carrier.eject();
+                carrier.sendMessage(ChatColor.RED + victim.getName() + " was downed again!");
+            }
+        }
+        // Can't be carrying someone if getting downed, but cleanup just in case
+        if (carryingPlayers.containsKey(victimUUID)) {
+            UUID downedUUID = carryingPlayers.remove(victimUUID);
+            beingCarried.remove(downedUUID);
         }
 
         // Clear all existing effects first to prevent stacking
@@ -1730,7 +1774,7 @@ public class DBDManager {
             victim.removePotionEffect(effect.getType());
         }
 
-        downedPlayers.put(victim.getUniqueId(), System.currentTimeMillis());
+        downedPlayers.put(victimUUID, System.currentTimeMillis());
 
         victim.sendMessage("");
         victim.sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "YOU'VE BEEN DOWNED!");
@@ -1773,6 +1817,27 @@ public class DBDManager {
         victim.setFlying(false);
 
         updateTablist();
+
+        // Check if there are any other alive survivors who can revive this player
+        int aliveNotDownedSurvivors = 0;
+        for (UUID survivorId : survivors) {
+            if (!downedPlayers.containsKey(survivorId) && !spectators.contains(survivorId)) {
+                aliveNotDownedSurvivors++;
+            }
+        }
+
+        // If no alive survivors remain (all are downed/dead), end game
+        if (aliveNotDownedSurvivors == 0) {
+            // Kill all downed survivors
+            for (UUID downedId : new HashSet<>(downedPlayers.keySet())) {
+                Player downedPlayer = Bukkit.getPlayer(downedId);
+                if (downedPlayer != null) {
+                    killPlayer(downedPlayer);
+                }
+            }
+            endGame(ChatColor.RED + "KILLER WINS! All survivors are down with no one to revive!");
+            return;
+        }
 
         // Use pose to lay down without swimming animation (prevents screen jumping)
         victim.setPose(org.bukkit.entity.Pose.SWIMMING, true);
@@ -1876,9 +1941,29 @@ public class DBDManager {
     }
 
     private void killPlayer(Player victim) {
-        survivors.remove(victim.getUniqueId());
-        downedPlayers.remove(victim.getUniqueId());
-        spectators.add(victim.getUniqueId());
+        UUID victimUUID = victim.getUniqueId();
+
+        survivors.remove(victimUUID);
+        downedPlayers.remove(victimUUID);
+        spectators.add(victimUUID);
+
+        // Cleanup carrying system
+        if (carryingPlayers.containsKey(victimUUID)) {
+            UUID downedUUID = carryingPlayers.remove(victimUUID);
+            beingCarried.remove(downedUUID);
+            victim.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
+            victim.eject();
+        }
+        if (beingCarried.containsKey(victimUUID)) {
+            UUID carrierUUID = beingCarried.remove(victimUUID);
+            carryingPlayers.remove(carrierUUID);
+            Player carrier = Bukkit.getPlayer(carrierUUID);
+            if (carrier != null) {
+                carrier.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
+                carrier.eject();
+                carrier.sendMessage(ChatColor.RED + victim.getName() + " was eliminated!");
+            }
+        }
 
         // Reset pose to standing
         victim.setPose(org.bukkit.entity.Pose.STANDING, true);
@@ -1932,6 +2017,12 @@ public class DBDManager {
         if (!survivors.contains(shifter.getUniqueId())) return;
         if (downedPlayers.containsKey(shifter.getUniqueId())) return;
 
+        // Can't shift if carrying someone
+        if (carryingPlayers.containsKey(shifter.getUniqueId())) {
+            shifter.sendMessage(ChatColor.RED + "You can't do this while carrying someone!");
+            return;
+        }
+
         boolean foundDowned = false;
         Set<UUID> downedKeys = new HashSet<>(downedPlayers.keySet());
         for (UUID downedUuid : downedKeys) {
@@ -1939,6 +2030,13 @@ public class DBDManager {
             if (downed == null) continue;
 
             if (shifter.getLocation().distance(downed.getLocation()) <= 2.0) {
+                // Check if downed player is being carried by someone else
+                if (beingCarried.containsKey(downedUuid)) {
+                    shifter.sendMessage(ChatColor.RED + downed.getName() + " is being carried! They need to be put down first.");
+                    foundDowned = true;
+                    break;
+                }
+
                 if (!revivers.containsKey(downedUuid)) {
                     revivers.put(downedUuid, shifter.getUniqueId());
                     reviveStartTimes.put(downedUuid, System.currentTimeMillis());
@@ -2199,6 +2297,100 @@ public class DBDManager {
         }
     }
 
+    public void handlePlayerRightClick(Player clicker, Player clicked) {
+        if (state != GameState.RUNNING) return;
+        if (!survivors.contains(clicker.getUniqueId())) return;
+        if (downedPlayers.containsKey(clicker.getUniqueId())) return; // Can't carry while downed
+
+        // Check if clicking on a downed player
+        if (downedPlayers.containsKey(clicked.getUniqueId())) {
+            // Check if already being carried by someone
+            if (beingCarried.containsKey(clicked.getUniqueId())) {
+                clicker.sendMessage(ChatColor.RED + clicked.getName() + " is already being carried!");
+                return;
+            }
+
+            // Check if clicker is already carrying someone
+            if (carryingPlayers.containsKey(clicker.getUniqueId())) {
+                clicker.sendMessage(ChatColor.RED + "You are already carrying someone!");
+                return;
+            }
+
+            // Start carrying
+            startCarrying(clicker, clicked);
+        }
+    }
+
+    private void startCarrying(Player carrier, Player downed) {
+        UUID carrierUUID = carrier.getUniqueId();
+        UUID downedUUID = downed.getUniqueId();
+
+        // Track the carrying relationship
+        carryingPlayers.put(carrierUUID, downedUUID);
+        beingCarried.put(downedUUID, carrierUUID);
+
+        // Mount the downed player on the carrier
+        carrier.addPassenger(downed);
+
+        // Apply slowness to carrier
+        carrier.addPotionEffect(new org.bukkit.potion.PotionEffect(
+            org.bukkit.potion.PotionEffectType.SLOWNESS,
+            Integer.MAX_VALUE,
+            2, // Slowness III
+            false,
+            false
+        ));
+
+        // Send messages
+        carrier.sendMessage(ChatColor.YELLOW + "You are now carrying " + downed.getName() + "! Shift to drop them.");
+        downed.sendMessage(ChatColor.AQUA + carrier.getName() + " is carrying you to safety!");
+
+        // Play pickup sound
+        carrier.playSound(carrier.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1.0f, 0.8f);
+        downed.playSound(downed.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1.0f, 0.8f);
+
+        // Cancel any revive in progress
+        if (revivers.containsKey(downedUUID)) {
+            UUID reviverUUID = revivers.remove(downedUUID);
+            Player reviver = Bukkit.getPlayer(reviverUUID);
+            if (reviver != null) {
+                reviver.sendMessage(ChatColor.RED + "Revive cancelled! " + downed.getName() + " is being carried away.");
+            }
+            reviveStartTimes.remove(downedUUID);
+            removeReviveHologram(downedUUID);
+        }
+    }
+
+    private void stopCarrying(Player carrier) {
+        UUID carrierUUID = carrier.getUniqueId();
+        UUID downedUUID = carryingPlayers.remove(carrierUUID);
+
+        if (downedUUID == null) return;
+
+        beingCarried.remove(downedUUID);
+        Player downed = Bukkit.getPlayer(downedUUID);
+
+        if (downed != null) {
+            // Dismount the downed player
+            carrier.removePassenger(downed);
+
+            // Teleport downed player slightly away to avoid re-mounting
+            Location dropLocation = carrier.getLocation().clone();
+            dropLocation.add(carrier.getLocation().getDirection().multiply(-1).setY(0).normalize());
+            downed.teleport(dropLocation);
+
+            downed.sendMessage(ChatColor.YELLOW + carrier.getName() + " put you down.");
+        }
+
+        // Remove slowness from carrier
+        carrier.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
+
+        carrier.sendMessage(ChatColor.YELLOW + "You put down " + (downed != null ? downed.getName() : "the player") + ".");
+
+        // Play drop sound
+        carrier.playSound(carrier.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1.0f, 1.2f);
+    }
+
     public void handleBlockInteraction(Player player, Location location) {
         // This can be used for future block interactions if needed
     }
@@ -2207,6 +2399,12 @@ public class DBDManager {
         if (state != GameState.RUNNING) return;
         if (!survivors.contains(player.getUniqueId())) return;
         if (downedPlayers.containsKey(player.getUniqueId())) return;
+
+        // Check if player is carrying someone - if so, drop them
+        if (carryingPlayers.containsKey(player.getUniqueId())) {
+            stopCarrying(player);
+            return;
+        }
 
         revivers.remove(player.getUniqueId());
 
@@ -2262,6 +2460,26 @@ public class DBDManager {
         removeRepairHologram(uuid);
         removeReviveHologram(uuid);
         removeHealthHologram(uuid);
+
+        // Cleanup carrying system
+        if (carryingPlayers.containsKey(uuid)) {
+            UUID downedUUID = carryingPlayers.remove(uuid);
+            beingCarried.remove(downedUUID);
+            if (player != null) {
+                player.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
+                player.eject();
+            }
+        }
+        if (beingCarried.containsKey(uuid)) {
+            UUID carrierUUID = beingCarried.remove(uuid);
+            carryingPlayers.remove(carrierUUID);
+            Player carrier = Bukkit.getPlayer(carrierUUID);
+            if (carrier != null) {
+                carrier.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
+                carrier.eject();
+                carrier.sendMessage(ChatColor.YELLOW + "The player you were carrying has disconnected.");
+            }
+        }
 
         if (playersWorkingOnGen.containsKey(uuid)) {
             Location genLoc = playersWorkingOnGen.remove(uuid);
