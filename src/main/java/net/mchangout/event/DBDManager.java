@@ -40,8 +40,6 @@ public class DBDManager {
     private BukkitTask actionBarTask;
     private BukkitTask tablistTask;
     private BukkitTask hpEnforcerTask;
-    private Team killerTeam;
-    private Team survivorTeam;
     private int downTime;
     private int reviveTime;
     private int gameTimeMinutes;
@@ -132,15 +130,6 @@ public class DBDManager {
         if (hideTeam == null) hideTeam = scoreboard.registerNewTeam("dbd_hide");
         hideTeam.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
         hideTeam.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
-
-        killerTeam = scoreboard.getTeam("dbd_killer");
-        if (killerTeam == null) killerTeam = scoreboard.registerNewTeam("dbd_killer");
-        killerTeam.setColor(ChatColor.RED);
-        killerTeam.setPrefix(ChatColor.RED + "[KILLER] ");
-
-        survivorTeam = scoreboard.getTeam("dbd_survivor");
-        if (survivorTeam == null) survivorTeam = scoreboard.registerNewTeam("dbd_survivor");
-        survivorTeam.setColor(ChatColor.AQUA);
     }
 
     private void setupHealthObjective() {
@@ -149,13 +138,6 @@ public class DBDManager {
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             Scoreboard scoreboard = manager.getNewScoreboard();
-
-            Team killerTeamLocal = scoreboard.registerNewTeam("dbd_killer");
-            killerTeamLocal.setColor(ChatColor.RED);
-            killerTeamLocal.setPrefix(ChatColor.RED + "[KILLER] ");
-
-            Team survivorTeamLocal = scoreboard.registerNewTeam("dbd_survivor");
-            survivorTeamLocal.setColor(ChatColor.AQUA);
 
             org.bukkit.scoreboard.Objective healthObj = scoreboard.registerNewObjective("dbd_health", "dummy", net.kyori.adventure.text.Component.text("❤").color(net.kyori.adventure.text.format.NamedTextColor.RED));
             healthObj.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME);
@@ -698,14 +680,12 @@ public class DBDManager {
             p.getInventory().clear();
             p.setHealth(20);
             p.setFoodLevel(20);
-            p.setSaturation(20);
 
             // Set night time for darkness (no blindness - too heavy)
             p.setPlayerTime(18000, false);
 
             if (hideNameTags && hideTeam != null) {
                 hideTeam.addEntry(p.getName());
-                p.setPlayerListName("");
             }
         }
 
@@ -715,6 +695,11 @@ public class DBDManager {
         killerPlayer.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.JUMP_BOOST, killerFreezeTime * 20, 200, false, false));
         killerPlayer.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS, killerFreezeTime * 20, 0, false, false));
         killerPlayer.sendMessage(ChatColor.GRAY + "You are frozen for " + killerFreezeTime + " seconds! Survivors are hiding...");
+
+        // Hide killer nametag too
+        if (hideNameTags && hideTeam != null) {
+            hideTeam.addEntry(killerPlayer.getName());
+        }
 
         new BukkitRunnable() {
             int timeLeft = killerFreezeTime;
@@ -1010,12 +995,6 @@ public class DBDManager {
 
             if (hideTeam != null) {
                 hideTeam.removeEntry(p.getName());
-            }
-            if (killerTeam != null) {
-                killerTeam.removeEntry(p.getName());
-            }
-            if (survivorTeam != null) {
-                survivorTeam.removeEntry(p.getName());
             }
 
             p.setPlayerListName(ChatColor.YELLOW + p.getName());
@@ -1553,87 +1532,40 @@ public class DBDManager {
     }
 
     private void startTablistUpdater() {
-        tablistTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (state != GameState.RUNNING) {
-                    cancel();
-                    return;
-                }
-                updateTablist();
-            }
-        }.runTaskTimer(plugin, 0L, 20L);
+        // Disabled - PlaceholderAPI handles name formatting via %event_playername%
+        // No need to constantly update tab list names
     }
 
     private void updateTablist() {
-        List<Player> players = new ArrayList<>(Bukkit.getOnlinePlayers());
-        Set<UUID> survivorsCopy = new HashSet<>(survivors);
-        Set<UUID> spectatorsCopy = new HashSet<>(spectators);
-        Set<UUID> escapedCopy = new HashSet<>(escapedPlayers);
-        Map<UUID, Long> downedCopy = new HashMap<>(downedPlayers);
-        UUID killerCopy = killer;
-
-        for (Player p : players) {
-            Scoreboard scoreboard = p.getScoreboard();
-            if (scoreboard == null) continue;
-
-            Team killerTeamLocal = scoreboard.getTeam("dbd_killer");
-            Team survivorTeamLocal = scoreboard.getTeam("dbd_survivor");
-
-            if (killerTeamLocal == null) {
-                killerTeamLocal = scoreboard.registerNewTeam("dbd_killer");
-                killerTeamLocal.setColor(ChatColor.RED);
-                killerTeamLocal.setPrefix(ChatColor.RED + "[KILLER] ");
-            }
-            if (survivorTeamLocal == null) {
-                survivorTeamLocal = scoreboard.registerNewTeam("dbd_survivor");
-                survivorTeamLocal.setColor(ChatColor.AQUA);
-            }
-
-            if (killerCopy != null && p.getUniqueId().equals(killerCopy)) {
-                if (!killerTeamLocal.hasEntry(p.getName())) {
-                    survivorTeamLocal.removeEntry(p.getName());
-                    killerTeamLocal.addEntry(p.getName());
-                }
-                p.setPlayerListName(ChatColor.RED + p.getName());
-            } else if (survivorsCopy.contains(p.getUniqueId())) {
-                String status;
-                if (escapedCopy.contains(p.getUniqueId())) {
-                    status = ChatColor.GREEN + "" + ChatColor.ITALIC + "[ESCAPED] ";
-                } else if (spectatorsCopy.contains(p.getUniqueId())) {
-                    status = ChatColor.DARK_GRAY + "" + ChatColor.ITALIC + "[DEAD] ";
-                } else if (downedCopy.containsKey(p.getUniqueId())) {
-                    status = ChatColor.YELLOW + "[DOWN] ";
-                } else {
-                    status = ChatColor.GREEN + "[ALIVE] ";
-                }
-
-                if (!survivorTeamLocal.hasEntry(p.getName())) {
-                    killerTeamLocal.removeEntry(p.getName());
-                    survivorTeamLocal.addEntry(p.getName());
-                }
-
-                if (spectatorsCopy.contains(p.getUniqueId()) || escapedCopy.contains(p.getUniqueId())) {
-                    p.setPlayerListName(status + ChatColor.GRAY + "" + ChatColor.ITALIC + p.getName());
-                } else {
-                    p.setPlayerListName(status + ChatColor.AQUA + p.getName());
-                }
-            } else if (spectatorsCopy.contains(p.getUniqueId())) {
-                p.setPlayerListName(ChatColor.GRAY + "" + ChatColor.ITALIC + "[SPECTATOR] " + p.getName());
-            }
-        }
+        // Disabled - PlaceholderAPI handles name formatting via %event_playername%
+        // Tab list plugins will use the placeholder automatically
     }
 
     public boolean handleDamage(Player damager, Player victim) {
-        if (state != GameState.RUNNING) return true;
+        // If game is not running, don't handle damage
+        if (state != GameState.RUNNING) {
+            return false;
+        }
 
-        if (!damager.getUniqueId().equals(killer)) return true;
+        // If damager is not the killer, don't handle damage
+        if (!damager.getUniqueId().equals(killer)) {
+            return false;
+        }
+
         if (killerFrozen) {
             damager.sendMessage(ChatColor.RED + "You are still frozen! Wait for the countdown to end.");
             return true;
         }
-        if (!survivors.contains(victim.getUniqueId())) return true;
-        if (downedPlayers.containsKey(victim.getUniqueId())) return true;
+
+        // If victim is not a survivor, don't handle damage
+        if (!survivors.contains(victim.getUniqueId())) {
+            return false;
+        }
+
+        // If victim is already downed, don't handle damage
+        if (downedPlayers.containsKey(victim.getUniqueId())) {
+            return true;
+        }
 
         // Cancel medkit usage if victim was using one
         cancelMedkitUse(victim.getUniqueId());
@@ -1650,12 +1582,18 @@ public class DBDManager {
             }
         }
 
+        // Check invulnerability (revived players are protected for 3 seconds)
         if (invulnerablePlayers.containsKey(victim.getUniqueId())) {
-            long timeLeft = 3000 - (System.currentTimeMillis() - invulnerablePlayers.get(victim.getUniqueId()));
+            long invulnStart = invulnerablePlayers.get(victim.getUniqueId());
+            long elapsed = System.currentTimeMillis() - invulnStart;
+            long timeLeft = 3000 - elapsed;
+
             if (timeLeft > 0) {
-                damager.sendMessage(ChatColor.YELLOW + victim.getName() + " is invulnerable for " + (timeLeft / 1000.0) + " more seconds!");
-                return true;
+                damager.sendMessage(ChatColor.YELLOW + victim.getName() + " is invulnerable! " + String.format("%.1f", timeLeft / 1000.0) + "s remaining");
+                damager.playSound(damager.getLocation(), Sound.ENTITY_ITEM_BREAK, 1.0f, 0.5f);
+                return true; // Cancel damage
             } else {
+                // Invulnerability expired, remove it
                 invulnerablePlayers.remove(victim.getUniqueId());
             }
         }
@@ -1741,7 +1679,8 @@ public class DBDManager {
             return true;
         }
 
-        return true;
+        // If killer doesn't have sword or conditions not met, don't handle damage
+        return false;
     }
 
     private void downPlayer(Player victim) {
@@ -1976,14 +1915,23 @@ public class DBDManager {
 
         victim.setWalkSpeed(0.2f);
         victim.setFlySpeed(0.1f);
-        victim.setAllowFlight(false);
-        victim.setFlying(false);
 
-        victim.setGameMode(GameMode.SPECTATOR);
+        // Set to ADVENTURE mode with invisibility and flying (like HS)
+        victim.setGameMode(GameMode.ADVENTURE);
+        victim.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
+        victim.setAllowFlight(true);
+        victim.setFlying(true);
+
+        // Give spectator compass
+        giveSpectatorCompass(victim);
+
+        // Hide their name in tab list
+        hideTeam.addEntry(victim.getName());
 
         victim.sendMessage("");
         victim.sendMessage(ChatColor.DARK_RED + "" + ChatColor.BOLD + "YOU ARE DEAD!");
-        victim.sendMessage(ChatColor.GRAY + "You are now spectating the game");
+        victim.sendMessage(ChatColor.GRAY + "You are now spectating invisibly");
+        victim.sendMessage(ChatColor.GRAY + "Right-click compass to teleport to players");
         victim.sendMessage("");
         victim.playSound(victim.getLocation(), Sound.ENTITY_WITHER_DEATH, 0.8f, 0.8f);
 
@@ -2173,6 +2121,8 @@ public class DBDManager {
                     reviver.playSound(reviver.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
 
                     invulnerablePlayers.put(downed.getUniqueId(), System.currentTimeMillis());
+
+                    // Add glowing effect for 3 seconds (60 ticks)
                     downed.addPotionEffect(new org.bukkit.potion.PotionEffect(
                         org.bukkit.potion.PotionEffectType.GLOWING, 60, 0, false, false, false));
 
@@ -2191,7 +2141,14 @@ public class DBDManager {
                                 cancel();
                                 return;
                             }
-                            downed.sendActionBar(ChatColor.GOLD + "Invulnerable for " + timeLeft + " seconds");
+
+                            // Show action bar countdown
+                            downed.sendActionBar(ChatColor.GOLD + "⚡ INVULNERABLE: " + timeLeft + "s ⚡");
+
+                            // Spawn protection particles around player
+                            downed.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING,
+                                downed.getLocation().add(0, 1, 0), 3, 0.3, 0.5, 0.3, 0.01);
+
                             timeLeft--;
                         }
                     }.runTaskTimer(plugin, 0L, 20L);
@@ -2265,8 +2222,16 @@ public class DBDManager {
         return spawn;
     }
 
+    public Location getGameStart() {
+        return gameStart;
+    }
+
     public boolean isSpectator(UUID uuid) {
         return spectators.contains(uuid);
+    }
+
+    public boolean hasEscaped(UUID uuid) {
+        return escapedPlayers.contains(uuid);
     }
 
     public void handlePlayerJoin(Player player) {
@@ -2275,11 +2240,25 @@ public class DBDManager {
             checkAutoStart();
         } else if (state == GameState.COUNTDOWN || state == GameState.RUNNING) {
             spectators.add(player.getUniqueId());
-            player.setGameMode(GameMode.SPECTATOR);
+
+            // Make them a proper spectator (ADVENTURE + invisibility)
+            player.setGameMode(GameMode.ADVENTURE);
+            player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
+            player.setAllowFlight(true);
+            player.setFlying(true);
+            player.setInvulnerable(true);
+
+            // Give spectator compass
+            giveSpectatorCompass(player);
+
+            // Hide their nametag
+            hideTeam.addEntry(player.getName());
+
             player.sendMessage("");
             player.sendMessage(ChatColor.YELLOW + "Game in progress. You are spectating.");
+            player.sendMessage(ChatColor.GRAY + "Right-click compass to teleport to players");
             player.sendMessage("");
-            player.setPlayerListName(ChatColor.GRAY + "" + ChatColor.ITALIC + "[SPECTATOR] " + player.getName());
+
             if (gameStart != null) {
                 player.teleport(gameStart);
             }
@@ -2288,13 +2267,26 @@ public class DBDManager {
 
     public void handleLateJoin(Player player) {
         spectators.add(player.getUniqueId());
-        player.setGameMode(GameMode.SPECTATOR);
-        player.sendMessage("");
-        player.sendMessage(ChatColor.YELLOW + "Game in progress. You are spectating.");
-        player.sendMessage("");
+
         if (gameStart != null) {
             player.teleport(gameStart);
         }
+
+        player.setGameMode(GameMode.ADVENTURE);
+        player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
+        player.setAllowFlight(true);
+        player.setFlying(true);
+        player.setInvulnerable(true);
+
+        giveSpectatorCompass(player);
+
+        hideTeam.addEntry(player.getName());
+
+        player.sendMessage("");
+        player.sendMessage(ChatColor.YELLOW + "Game in progress!");
+        player.sendMessage(ChatColor.GRAY + "You are spectating invisibly");
+        player.sendMessage(ChatColor.GRAY + "Right-click compass to teleport to players");
+        player.sendMessage("");
     }
 
     public void handlePlayerRightClick(Player clicker, Player clicked) {
@@ -2548,10 +2540,18 @@ public class DBDManager {
         player.sendMessage(ChatColor.YELLOW + "Congratulations! You survived!");
         player.sendMessage("");
 
-        player.setGameMode(GameMode.SPECTATOR);
+        // Make them a proper spectator like dead players (ADVENTURE + invisibility)
+        player.setGameMode(GameMode.ADVENTURE);
+        player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
         player.setAllowFlight(true);
         player.setFlying(true);
         player.setInvulnerable(true);
+
+        // Give spectator compass
+        giveSpectatorCompass(player);
+
+        // Hide their nametag
+        hideTeam.addEntry(player.getName());
 
         player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
         player.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, player.getLocation(), 50, 1, 1, 1, 0.1);
@@ -2814,6 +2814,81 @@ public class DBDManager {
 
     public int getSurvivorMaxHealth() {
         return survivorMaxHealth;
+    }
+
+    private void giveSpectatorCompass(Player p) {
+        p.getInventory().clear();
+        org.bukkit.inventory.ItemStack compass = new org.bukkit.inventory.ItemStack(org.bukkit.Material.COMPASS);
+        org.bukkit.inventory.meta.ItemMeta meta = compass.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ChatColor.AQUA + "Teleport to Player");
+            java.util.List<String> lore = new java.util.ArrayList<>();
+            lore.add(ChatColor.GRAY + "Right-click to open menu");
+            meta.setLore(lore);
+            compass.setItemMeta(meta);
+        }
+        p.getInventory().setItem(0, compass);
+    }
+
+    public void handleCompassClick(Player spectator) {
+        if (!spectators.contains(spectator.getUniqueId())) return;
+
+        // Count total players
+        int totalPlayers = 0;
+        if (killer != null && Bukkit.getPlayer(killer) != null && Bukkit.getPlayer(killer).isOnline()) {
+            totalPlayers++;
+        }
+        for (UUID id : survivors) {
+            if (Bukkit.getPlayer(id) != null && Bukkit.getPlayer(id).isOnline()) totalPlayers++;
+        }
+
+        // Calculate dynamic inventory size (must be multiple of 9, min 9, max 54)
+        int invSize = 9;
+        if (totalPlayers > 0) {
+            invSize = (int) Math.ceil(totalPlayers / 9.0) * 9;
+            invSize = Math.min(54, Math.max(9, invSize));
+        }
+
+        // Create inventory GUI with dynamic size
+        org.bukkit.inventory.Inventory inv = Bukkit.createInventory(null, invSize, ChatColor.DARK_GRAY + "Teleport to Player");
+
+        // Add killer with their player head
+        if (killer != null) {
+            Player killerPlayer = Bukkit.getPlayer(killer);
+            if (killerPlayer != null && killerPlayer.isOnline()) {
+                org.bukkit.inventory.ItemStack item = new org.bukkit.inventory.ItemStack(org.bukkit.Material.PLAYER_HEAD);
+                org.bukkit.inventory.meta.SkullMeta meta = (org.bukkit.inventory.meta.SkullMeta) item.getItemMeta();
+                if (meta != null) {
+                    meta.setOwningPlayer(killerPlayer);
+                    meta.setDisplayName(ChatColor.RED + "Killer: " + ChatColor.YELLOW + killerPlayer.getName());
+                    java.util.List<String> lore = new java.util.ArrayList<>();
+                    lore.add(ChatColor.GRAY + "Click to teleport");
+                    meta.setLore(lore);
+                    item.setItemMeta(meta);
+                }
+                inv.addItem(item);
+            }
+        }
+
+        // Add survivors with their player heads
+        for (UUID survivorId : survivors) {
+            Player survivor = Bukkit.getPlayer(survivorId);
+            if (survivor != null && survivor.isOnline()) {
+                org.bukkit.inventory.ItemStack item = new org.bukkit.inventory.ItemStack(org.bukkit.Material.PLAYER_HEAD);
+                org.bukkit.inventory.meta.SkullMeta meta = (org.bukkit.inventory.meta.SkullMeta) item.getItemMeta();
+                if (meta != null) {
+                    meta.setOwningPlayer(survivor);
+                    meta.setDisplayName(ChatColor.AQUA + "Survivor: " + ChatColor.YELLOW + survivor.getName());
+                    java.util.List<String> lore = new java.util.ArrayList<>();
+                    lore.add(ChatColor.GRAY + "Click to teleport");
+                    meta.setLore(lore);
+                    item.setItemMeta(meta);
+                }
+                inv.addItem(item);
+            }
+        }
+
+        spectator.openInventory(inv);
     }
 }
 

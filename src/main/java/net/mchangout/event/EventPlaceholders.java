@@ -35,6 +35,26 @@ public class EventPlaceholders extends PlaceholderExpansion {
     @Override
     public String onPlaceholderRequest(Player player, @NotNull String params) {
 
+        // Universal placeholder that works for both games
+        if (params.equals("playername")) {
+            if (player == null) return "";
+
+            // Check DBD first
+            DBDManager dbdManager = plugin.getDbdManager();
+            if (dbdManager != null && dbdManager.isRunning()) {
+                return formatDBDPlayerName(player, dbdManager);
+            }
+
+            // Check HS
+            HSManager hsManager = plugin.getHsManager();
+            if (hsManager != null && hsManager.isRunning()) {
+                return formatHSPlayerName(player, hsManager);
+            }
+
+            // No game running, return normal name
+            return player.getName();
+        }
+
         // Hide and Seek placeholders
         if (params.startsWith("hs_")) {
             HSManager hsManager = plugin.getHsManager();
@@ -70,6 +90,10 @@ public class EventPlaceholders extends PlaceholderExpansion {
 
                 case "hs_players":
                     return String.valueOf(hsManager.getTotalPlayers());
+
+                case "hs_player_name":
+                    if (player == null) return "";
+                    return formatHSPlayerName(player, hsManager);
             }
         }
 
@@ -146,6 +170,10 @@ public class EventPlaceholders extends PlaceholderExpansion {
 
                 case "dbd_is_lobby":
                     return dbdManager.isLobby() ? "true" : "false";
+
+                case "dbd_player_name":
+                    if (player == null) return "";
+                    return formatDBDPlayerName(player, dbdManager);
             }
         }
 
@@ -168,6 +196,62 @@ public class EventPlaceholders extends PlaceholderExpansion {
             }
         }
         return hearts.toString();
+    }
+
+    private String formatHSPlayerName(Player player, HSManager hsManager) {
+        String name = player.getName();
+        boolean isSpectator = hsManager.isSpectator(player.getUniqueId());
+        boolean isHider = hsManager.isHider(player.getUniqueId());
+        boolean isSeeker = hsManager.isSeeker(player.getUniqueId());
+
+        // If spectator (dead), make it italic and gray
+        if (isSpectator) {
+            return "§7§o" + name;
+        }
+
+        // If hider and alive, make it yellow
+        if (isHider) {
+            return "§e" + name;
+        }
+
+        // If seeker, make it red
+        if (isSeeker) {
+            return "§c" + name;
+        }
+
+        // Default: return normal name
+        return name;
+    }
+
+    private String formatDBDPlayerName(Player player, DBDManager dbdManager) {
+        String name = player.getName();
+        boolean isSpectator = dbdManager.isSpectator(player.getUniqueId());
+        boolean isKiller = dbdManager.isKiller(player.getUniqueId());
+        boolean isSurvivor = dbdManager.isSurvivor(player.getUniqueId());
+        boolean isEscaped = dbdManager.hasEscaped(player.getUniqueId());
+
+        // If escaped, make it green (alive and won)
+        if (isEscaped) {
+            return "§a" + name;
+        }
+
+        // If spectator (dead), make it italic and gray
+        if (isSpectator) {
+            return "§7§o" + name;
+        }
+
+        // If killer, make it red
+        if (isKiller) {
+            return "§c" + name;
+        }
+
+        // If survivor and alive, make it yellow
+        if (isSurvivor) {
+            return "§e" + name;
+        }
+
+        // Default: return normal name
+        return name;
     }
 }
 //

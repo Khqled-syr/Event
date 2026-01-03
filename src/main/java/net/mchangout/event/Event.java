@@ -10,8 +10,11 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -264,6 +267,27 @@ public class Event extends JavaPlugin implements Listener {
             case "stop":
                 hsManager.stop(sender);
                 return true;
+            case "eliminate":
+                if (args.length < 2) {
+                    sender.sendMessage(ChatColor.RED + "Usage: /hs eliminate <player>");
+                    return true;
+                }
+                Player target = Bukkit.getPlayer(args[1]);
+                if (target == null) {
+                    sender.sendMessage(ChatColor.RED + "Player not found!");
+                    return true;
+                }
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage(ChatColor.RED + "Only players can use this command");
+                    return true;
+                }
+                Player seeker = (Player) sender;
+                if (hsManager.handleDamage(seeker, target)) {
+                    sender.sendMessage(ChatColor.GREEN + "Successfully eliminated " + target.getName());
+                } else {
+                    sender.sendMessage(ChatColor.RED + "Could not eliminate player (check console for details)");
+                }
+                return true;
             default:
                 sender.sendMessage(ChatColor.RED + "Unknown subcommand");
                 return true;
@@ -277,21 +301,14 @@ public class Event extends JavaPlugin implements Listener {
 
         getServer().getScheduler().runTaskLater(this, () -> {
             if (p.isOnline() && (dbdManager == null || !dbdManager.isRunning()) && (hsManager == null || !hsManager.isRunning())) {
+                // Complete reset for players joining when no game is running
+                resetPlayerCompletely(p);
                 p.playerListName(net.kyori.adventure.text.Component.text(p.getName()).color(net.kyori.adventure.text.format.NamedTextColor.YELLOW));
             }
         }, 5L);
 
         int playerCount = Bukkit.getOnlinePlayers().size();
-        String countDisplay;
-
-        if (dbdEnabled && dbdManager != null) {
-            int minPlayers = getConfig().getInt("deadbydaylight.min-players", 2);
-            countDisplay = "(" + playerCount + "/" + minPlayers + ")";
-        } else if (hsEnabled && hsManager != null) {
-            countDisplay = "(" + playerCount + ")";
-        } else {
-            countDisplay = "(" + playerCount + ")";
-        }
+        String countDisplay = formatPlayerCount(playerCount);
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             player.sendMessage("");
@@ -306,6 +323,8 @@ public class Event extends JavaPlugin implements Listener {
                 if (autoTeleport && spawn != null && !hsManager.isSpectator(p.getUniqueId())) {
                     p.teleport(spawn);
                 }
+                // Check if we can auto-start
+                hsManager.checkAutoStart();
             } else {
                 hsManager.handleLateJoin(p);
             }
@@ -326,6 +345,32 @@ public class Event extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent e) {
+        Player p = e.getPlayer();
+
+        // Handle HS spectator compass click
+        if (hsEnabled && hsManager != null && hsManager.isSpectator(p.getUniqueId())) {
+            if ((e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) &&
+                p.getInventory().getItemInMainHand().getType() == org.bukkit.Material.COMPASS) {
+                hsManager.handleCompassClick(p);
+                e.setCancelled(true);
+                return;
+            }
+            e.setCancelled(true);
+            return;
+        }
+
+        // Handle DBD spectator compass click
+        if (dbdEnabled && dbdManager != null && dbdManager.isSpectator(p.getUniqueId())) {
+            if ((e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) &&
+                p.getInventory().getItemInMainHand().getType() == org.bukkit.Material.COMPASS) {
+                dbdManager.handleCompassClick(p);
+                e.setCancelled(true);
+                return;
+            }
+            e.setCancelled(true);
+            return;
+        }
+
         if (dbdEnabled && dbdManager != null) {
             if (e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) {
                 dbdManager.handleMedkitUse(e.getPlayer());
@@ -350,23 +395,95 @@ public class Event extends JavaPlugin implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+    public void onEntityDamage(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player)) return;
+
+        Player p = (Player) e.getEntity();
+
+        // Protect HS spectators from all damage
+        if (hsEnabled && hsManager != null && hsManager.isSpectator(p.getUniqueId())) {
+            e.setCancelled(true);
+        }
+
+        // Protect DBD spectators from all damage
+        if (dbdEnabled && dbdManager != null && dbdManager.isSpectator(p.getUniqueId())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = false)
     public void onPlayerDamage(EntityDamageByEntityEvent e) {
+        if (!(e.getDamager() instanceof Player && e.getEntity() instanceof Player)) {
+            return;
+        }
+
+        Player damager = (Player) e.getDamager();
+        Player victim = (Player) e.getEntity();
+
+        // Prevent HS spectators from damaging
+        if (hsEnabled && hsManager != null && hsManager.isSpectator(damager.getUniqueId())) {
+            e.setCancelled(true);
+            return;
+        }
+
+        // Prevent HS spectators from taking damage
+        if (hsEnabled && hsManager != null && hsManager.isSpectator(victim.getUniqueId())) {
+            e.setCancelled(true);
+            return;
+        }
+
+        // Track if damage was handled by any game
+        boolean damageHandled = false;
+
+        // Handle DBD damage
         if (dbdEnabled && dbdManager != null) {
-            if (e.getDamager() instanceof Player && e.getEntity() instanceof Player) {
-                Player damager = (Player) e.getDamager();
-                Player victim = (Player) e.getEntity();
-                if (dbdManager.handleDamage(damager, victim)) {
-                    e.setCancelled(true);
-                }
+            if (dbdManager.handleDamage(damager, victim)) {
+                damageHandled = true;
             }
         }
+
+        // Handle HS damage (seeker attacking hider)
+        if (hsEnabled && hsManager != null) {
+            if (hsManager.handleDamage(damager, victim)) {
+                damageHandled = true;
+            }
+        }
+
+        // If damage was handled by a game manager, cancel the event
+        // If not handled, also cancel (no random PvP outside games)
+        e.setCancelled(true);
     }
 
     @EventHandler
     public void onPlayerDeath(PlayerDeathEvent e) {
         if (dbdEnabled && dbdManager != null) {
             dbdManager.handleDeath(e.getEntity());
+        }
+
+        if (hsEnabled && hsManager != null) {
+            hsManager.handleDeath(e.getEntity());
+        }
+    }
+
+    @EventHandler
+    public void onPlayerRespawn(org.bukkit.event.player.PlayerRespawnEvent e) {
+        Player p = e.getPlayer();
+
+        // Handle HS respawn
+        if (hsEnabled && hsManager != null && hsManager.isSpectator(p.getUniqueId())) {
+            Location gameStart = hsManager.getGameStart();
+            if (gameStart != null) {
+                e.setRespawnLocation(gameStart);
+            }
+        }
+
+        // Handle DBD respawn
+        if (dbdEnabled && dbdManager != null && dbdManager.isSpectator(p.getUniqueId())) {
+            Location gameStart = dbdManager.getGameStart();
+            if (gameStart != null) {
+                e.setRespawnLocation(gameStart);
+            }
         }
     }
 
@@ -376,16 +493,7 @@ public class Event extends JavaPlugin implements Listener {
         e.setQuitMessage(null);
 
         int playerCount = Bukkit.getOnlinePlayers().size() - 1;
-        String countDisplay;
-
-        if (dbdEnabled && dbdManager != null) {
-            int minPlayers = getConfig().getInt("deadbydaylight.min-players", 2);
-            countDisplay = "(" + playerCount + "/" + minPlayers + ")";
-        } else if (hsEnabled && hsManager != null) {
-            countDisplay = "(" + playerCount + ")";
-        } else {
-            countDisplay = "(" + playerCount + ")";
-        }
+        String countDisplay = formatPlayerCount(playerCount);
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!player.equals(p)) {
@@ -397,35 +505,67 @@ public class Event extends JavaPlugin implements Listener {
         }
 
         if (dbdEnabled && dbdManager != null) {
-            dbdManager.handleQuit(e.getPlayer().getUniqueId());
+            dbdManager.handleQuit(p.getUniqueId());
+        }
+
+        if (hsEnabled && hsManager != null && hsManager.isLobby()) {
+            // Check if auto-start should be cancelled
+            hsManager.checkAutoStart();
         }
     }
 
     @EventHandler
     public void onPlayerMove(PlayerMoveEvent e) {
+        Location from = e.getFrom();
+        Location to = e.getTo();
+
+        // Early exit if no actual movement (only rotation)
+        if (to == null || (from.getX() == to.getX() && from.getY() == to.getY() && from.getZ() == to.getZ())) {
+            return;
+        }
+
+        Player player = e.getPlayer();
+
         if (dbdEnabled && dbdManager != null) {
-            Player player = e.getPlayer();
             if (dbdManager.isPlayerDowned(player.getUniqueId())) {
-                Location from = e.getFrom();
-                Location to = e.getTo();
-                if (to != null && (from.getX() != to.getX() || from.getY() != to.getY() || from.getZ() != to.getZ())) {
-                    e.setCancelled(true);
-                    if (!player.isSwimming() || player.getPose() != org.bukkit.entity.Pose.SWIMMING) {
-                        player.setSwimming(true);
-                        player.setPose(org.bukkit.entity.Pose.SWIMMING, true);
-                    }
+                e.setCancelled(true);
+                if (!player.isSwimming() || player.getPose() != org.bukkit.entity.Pose.SWIMMING) {
+                    player.setSwimming(true);
+                    player.setPose(org.bukkit.entity.Pose.SWIMMING, true);
                 }
                 return;
             }
 
-            if (e.getTo() != null && e.getFrom().distanceSquared(e.getTo()) > 0.01) {
+            if (from.distanceSquared(to) > 0.01) {
                 dbdManager.handleMedkitPickup(player);
             }
+        }
+
+        if (hsEnabled && hsManager != null) {
+            hsManager.handleMove(player, from, to);
         }
     }
 
     @EventHandler
     public void onPlayerDropItem(PlayerDropItemEvent e) {
+        Player p = e.getPlayer();
+
+        // Prevent HS spectators from dropping compass
+        if (hsEnabled && hsManager != null && hsManager.isSpectator(p.getUniqueId())) {
+            if (e.getItemDrop().getItemStack().getType() == org.bukkit.Material.COMPASS) {
+                e.setCancelled(true);
+                return;
+            }
+        }
+
+        // Prevent DBD spectators from dropping compass
+        if (dbdEnabled && dbdManager != null && dbdManager.isSpectator(p.getUniqueId())) {
+            if (e.getItemDrop().getItemStack().getType() == org.bukkit.Material.COMPASS) {
+                e.setCancelled(true);
+                return;
+            }
+        }
+
         if (dbdEnabled && dbdManager != null) {
             if (dbdManager.isKiller(e.getPlayer().getUniqueId()) &&
                 e.getItemDrop().getItemStack().getType() == org.bukkit.Material.IRON_SWORD) {
@@ -436,13 +576,155 @@ public class Event extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onPlayerInteractEntity(org.bukkit.event.player.PlayerInteractEntityEvent e) {
+        Player clicker = e.getPlayer();
+
         if (dbdEnabled && dbdManager != null) {
-            Player clicker = e.getPlayer();
             if (e.getRightClicked() instanceof Player) {
                 Player clicked = (Player) e.getRightClicked();
                 dbdManager.handlePlayerRightClick(clicker, clicked);
             }
         }
+
+        if (hsEnabled && hsManager != null) {
+            if (e.getRightClicked() instanceof Player) {
+                Player clicked = (Player) e.getRightClicked();
+                getLogger().info("[EVENT] HS: " + clicker.getName() + " right-clicked " + clicked.getName());
+                // Handle as if it's a hit/tag
+                if (hsManager.handleDamage(clicker, clicked)) {
+                    e.setCancelled(true);
+                }
+            }
+        }
+    }
+
+    @EventHandler
+    public void onPlayerInteractAtEntity(org.bukkit.event.player.PlayerInteractAtEntityEvent e) {
+        if (hsEnabled && hsManager != null) {
+            Player clicker = e.getPlayer();
+            if (e.getRightClicked() instanceof Player) {
+                Player clicked = (Player) e.getRightClicked();
+                getLogger().info("[EVENT] HS: " + clicker.getName() + " left-clicked/attacked " + clicked.getName());
+                // Handle as if it's a hit/tag
+                if (hsManager.handleDamage(clicker, clicked)) {
+                    e.setCancelled(true);
+                }
+            }
+        }
+    }
+
+    @EventHandler
+    public void onInventoryClick(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player p = (Player) e.getWhoClicked();
+
+        // Handle HS spectator teleport menu
+        if (hsEnabled && hsManager != null && hsManager.isSpectator(p.getUniqueId())) {
+            if (e.getView().getTitle().equals(ChatColor.DARK_GRAY + "Teleport to Player")) {
+                e.setCancelled(true);
+
+                if (e.getCurrentItem() == null || !e.getCurrentItem().hasItemMeta()) {
+                    return;
+                }
+
+                String displayName = e.getCurrentItem().getItemMeta().getDisplayName();
+                // Extract player name from display name (format: "Role: PlayerName")
+                String[] parts = displayName.split(": ");
+                if (parts.length == 2) {
+                    String targetName = ChatColor.stripColor(parts[1]);
+                    Player target = Bukkit.getPlayer(targetName);
+                    if (target != null && target.isOnline()) {
+                        p.teleport(target.getLocation());
+                        p.sendMessage(ChatColor.GREEN + "Teleported to " + ChatColor.YELLOW + target.getName());
+                        p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 1.0f);
+                        p.closeInventory();
+                    } else {
+                        p.sendMessage(ChatColor.RED + "Player not found!");
+                    }
+                }
+            }
+        }
+
+        // Handle DBD spectator teleport menu
+        if (dbdEnabled && dbdManager != null && dbdManager.isSpectator(p.getUniqueId())) {
+            if (e.getView().getTitle().equals(ChatColor.DARK_GRAY + "Teleport to Player")) {
+                e.setCancelled(true);
+
+                if (e.getCurrentItem() == null || !e.getCurrentItem().hasItemMeta()) {
+                    return;
+                }
+
+                String displayName = e.getCurrentItem().getItemMeta().getDisplayName();
+                // Extract player name from display name (format: "Role: PlayerName")
+                String[] parts = displayName.split(": ");
+                if (parts.length == 2) {
+                    String targetName = ChatColor.stripColor(parts[1]);
+                    Player target = Bukkit.getPlayer(targetName);
+                    if (target != null && target.isOnline()) {
+                        p.teleport(target.getLocation());
+                        p.sendMessage(ChatColor.GREEN + "Teleported to " + ChatColor.YELLOW + target.getName());
+                        p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 1.0f);
+                        p.closeInventory();
+                    } else {
+                        p.sendMessage(ChatColor.RED + "Player not found!");
+                    }
+                }
+            }
+        }
+    }
+
+
+    @EventHandler
+    public void onBlockBreak(BlockBreakEvent e) {
+        Player p = e.getPlayer();
+
+        // Prevent HS spectators from breaking blocks
+        if (hsEnabled && hsManager != null && hsManager.isSpectator(p.getUniqueId())) {
+            e.setCancelled(true);
+            return;
+        }
+
+        // Prevent DBD spectators from breaking blocks
+        if (dbdEnabled && dbdManager != null && dbdManager.isSpectator(p.getUniqueId())) {
+            e.setCancelled(true);
+            return;
+        }
+
+        // Prevent players without build permission from breaking blocks
+        if (!p.hasPermission("event.build")) {
+            e.setCancelled(true);
+            p.sendMessage(ChatColor.RED + "You don't have permission to break blocks!");
+            return;
+        }
+    }
+
+    @EventHandler
+    public void onBlockPlace(BlockPlaceEvent e) {
+        Player p = e.getPlayer();
+
+        // Prevent HS spectators from placing blocks
+        if (hsEnabled && hsManager != null && hsManager.isSpectator(p.getUniqueId())) {
+            e.setCancelled(true);
+            return;
+        }
+
+        // Prevent DBD spectators from placing blocks
+        if (dbdEnabled && dbdManager != null && dbdManager.isSpectator(p.getUniqueId())) {
+            e.setCancelled(true);
+            return;
+        }
+
+        // Prevent players without build permission from placing blocks
+        if (!p.hasPermission("event.build")) {
+            e.setCancelled(true);
+            p.sendMessage(ChatColor.RED + "You don't have permission to place blocks!");
+            return;
+        }
+    }
+
+    @EventHandler
+    public void onFoodLevelChange(org.bukkit.event.entity.FoodLevelChangeEvent e) {
+        // Prevent hunger loss for all players
+        e.setCancelled(true);
     }
 
     private boolean handleDBDCommand(CommandSender sender, String[] args) {
@@ -687,5 +969,69 @@ public class Event extends JavaPlugin implements Listener {
         }
 
         return completions;
+    }
+
+    // Helper method to format player count display
+    private String formatPlayerCount(int count) {
+        if (dbdEnabled && dbdManager != null) {
+            int minPlayers = getConfig().getInt("deadbydaylight.min-players", 2);
+            return "(" + count + "/" + minPlayers + ")";
+        }
+        return "(" + count + ")";
+    }
+
+    private void resetPlayerCompletely(Player p) {
+        // Reset size using EntitySize plugin or Bukkit attributes
+        try {
+            // Try EntitySize plugin first
+            boolean success = getServer().dispatchCommand(getServer().getConsoleSender(), "entitysize player " + p.getName() + " 1.0");
+            if (!success) {
+                // Fallback to Bukkit attributes
+                org.bukkit.attribute.AttributeInstance attr = p.getAttribute(org.bukkit.attribute.Attribute.SCALE);
+                if (attr != null) {
+                    attr.setBaseValue(1.0);
+                }
+            }
+        } catch (Exception ex) {
+            getLogger().warning("Could not reset size for " + p.getName() + ": " + ex.getMessage());
+        }
+
+        // Remove ALL potion effects
+        for (org.bukkit.potion.PotionEffectType effect : org.bukkit.potion.PotionEffectType.values()) {
+            if (effect != null && p.hasPotionEffect(effect)) {
+                p.removePotionEffect(effect);
+            }
+        }
+
+        // Reset game mode
+        p.setGameMode(org.bukkit.GameMode.SURVIVAL);
+
+        // Reset flight
+        p.setAllowFlight(false);
+        p.setFlying(false);
+
+        // Reset health and food
+        p.setHealth(20.0);
+        p.setFoodLevel(20);
+        p.setSaturation(20.0f);
+
+        // Clear inventory
+        p.getInventory().clear();
+
+        // Reset player time (remove custom time)
+        p.resetPlayerTime();
+
+        // Reset nametag visibility (remove from hide team if exists)
+        org.bukkit.scoreboard.Scoreboard mainBoard = Bukkit.getScoreboardManager().getMainScoreboard();
+        for (org.bukkit.scoreboard.Team team : mainBoard.getTeams()) {
+            if (team.hasEntry(p.getName())) {
+                team.removeEntry(p.getName());
+            }
+        }
+
+        // Reset swimming pose
+        if (p.isSwimming()) {
+            p.setSwimming(false);
+        }
     }
 }
