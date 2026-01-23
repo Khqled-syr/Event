@@ -1,35 +1,33 @@
 package net.mchangout.event;
 
-import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
-import org.bukkit.Location;
-import org.bukkit.Sound;
+import net.mchangout.core.utils.CC;
+import org.bukkit.*;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.player.PlayerDropItemEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerMoveEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerToggleSneakEvent;
+import org.bukkit.event.player.*;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.jspecify.annotations.NonNull;
 
 public class Event extends JavaPlugin implements Listener {
 
     private HSManager hsManager;
     private DBDManager dbdManager;
+    private TournamentManager tournamentManager;
     private EventScoreboardManager scoreboardManager;
     private boolean hsEnabled;
     private boolean dbdEnabled;
+    private boolean tournamentEnabled;
     private boolean autoTeleport;
 
     @Override
@@ -37,6 +35,7 @@ public class Event extends JavaPlugin implements Listener {
         saveDefaultConfig();
         hsEnabled = getConfig().getBoolean("hideandseek.enabled", true);
         dbdEnabled = getConfig().getBoolean("deadbydaylight.enabled", true);
+        tournamentEnabled = getConfig().getBoolean("tournament.enabled", true);
         autoTeleport = getConfig().getBoolean("auto-teleport-on-join", true);
 
         getServer().getPluginManager().registerEvents(this, this);
@@ -46,6 +45,9 @@ public class Event extends JavaPlugin implements Listener {
         }
         if (dbdEnabled) {
             dbdManager = new DBDManager(this);
+        }
+        if (tournamentEnabled) {
+            tournamentManager = new TournamentManager(this);
         }
 
         // Register PlaceholderAPI expansion
@@ -66,6 +68,9 @@ public class Event extends JavaPlugin implements Listener {
         if (dbdManager != null) {
             dbdManager.cleanup();
         }
+        if (tournamentManager != null) {
+            tournamentManager.cleanup();
+        }
         if (scoreboardManager != null) {
             scoreboardManager.cleanup();
         }
@@ -80,6 +85,10 @@ public class Event extends JavaPlugin implements Listener {
         return dbdManager;
     }
 
+    public TournamentManager getTournamentManager() {
+        return tournamentManager;
+    }
+
     public boolean isHsEnabled() {
         return hsEnabled;
     }
@@ -88,14 +97,26 @@ public class Event extends JavaPlugin implements Listener {
         return dbdEnabled;
     }
 
+    public boolean isTournamentEnabled() {
+        return tournamentEnabled;
+    }
+
     @Override
-    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+    public boolean onCommand(@NonNull CommandSender sender, Command command, @NonNull String label, String @NonNull [] args) {
         if (command.getName().equalsIgnoreCase("dbd")) {
             if (!sender.hasPermission("event.dbd")) {
                 sender.sendMessage(ChatColor.RED + "You don't have permission to use this command!");
                 return true;
             }
             return handleDBDCommand(sender, args);
+        }
+
+        if (command.getName().equalsIgnoreCase("tournament") || command.getName().equalsIgnoreCase("tourney")) {
+            if (!sender.hasPermission("event.tournament")) {
+                sender.sendMessage(ChatColor.RED + "You don't have permission to use this command!");
+                return true;
+            }
+            return handleTournamentCommand(sender, args);
         }
 
         if (!command.getName().equalsIgnoreCase("hs")) return false;
@@ -300,10 +321,21 @@ public class Event extends JavaPlugin implements Listener {
         e.setJoinMessage(null);
 
         getServer().getScheduler().runTaskLater(this, () -> {
-            if (p.isOnline() && (dbdManager == null || !dbdManager.isRunning()) && (hsManager == null || !hsManager.isRunning())) {
-                // Complete reset for players joining when no game is running
-                resetPlayerCompletely(p);
-                p.playerListName(net.kyori.adventure.text.Component.text(p.getName()).color(net.kyori.adventure.text.format.NamedTextColor.YELLOW));
+            if (p.isOnline()) {
+                // Check if tournament is enabled and no match is running
+                if (tournamentEnabled && tournamentManager != null && !tournamentManager.isRunning()) {
+                    // Set to spectator mode for tournament
+                    p.setGameMode(GameMode.SPECTATOR);
+                    Location tournamentSpawn = tournamentManager.getSpawn();
+                    if (tournamentSpawn != null) {
+                        p.teleport(tournamentSpawn);
+                    }
+                    p.playerListName(net.kyori.adventure.text.Component.text(p.getName()).color(net.kyori.adventure.text.format.NamedTextColor.YELLOW));
+                } else if ((dbdManager == null || !dbdManager.isRunning()) && (hsManager == null || !hsManager.isRunning())) {
+                    // Complete reset for players joining when no game is running
+                    resetPlayerCompletely(p);
+                    p.playerListName(net.kyori.adventure.text.Component.text(p.getName()).color(net.kyori.adventure.text.format.NamedTextColor.YELLOW));
+                }
             }
         }, 5L);
 
@@ -315,6 +347,15 @@ public class Event extends JavaPlugin implements Listener {
             player.sendMessage(ChatColor.GREEN + p.getName() + ChatColor.GRAY + " joined the game " + ChatColor.AQUA + countDisplay);
             player.sendMessage("");
             player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.0f);
+        }
+
+        if (tournamentEnabled && tournamentManager != null && tournamentManager.isRunning()) {
+            tournamentManager.handleLateJoin(p);
+        }
+
+        // Handle tournament rejoin during countdown
+        if (tournamentEnabled && tournamentManager != null && tournamentManager.isInCountdown()) {
+            tournamentManager.handleRejoin(p);
         }
 
         if (hsEnabled && hsManager != null) {
@@ -359,6 +400,19 @@ public class Event extends JavaPlugin implements Listener {
             return;
         }
 
+        // Allow HS players (hiders/seekers) to interact with doors and trapdoors
+        if (hsEnabled && hsManager != null && hsManager.isRunning()) {
+            if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null) {
+                org.bukkit.Material material = e.getClickedBlock().getType();
+                String name = material.name();
+                // Allow interaction with doors and trapdoors
+                if (name.contains("DOOR") || name.contains("TRAPDOOR")) {
+                    // Don't cancel the event - allow the interaction
+                    return;
+                }
+            }
+        }
+
         // Handle DBD spectator compass click
         if (dbdEnabled && dbdManager != null && dbdManager.isSpectator(p.getUniqueId())) {
             if ((e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) &&
@@ -379,6 +433,30 @@ public class Event extends JavaPlugin implements Listener {
             if (e.getAction() == Action.RIGHT_CLICK_BLOCK || e.getAction() == Action.LEFT_CLICK_BLOCK) {
                 if (e.getClickedBlock() != null) {
                     dbdManager.handleBlockInteraction(e.getPlayer(), e.getClickedBlock().getLocation());
+                }
+            }
+        }
+
+        // Prevent interaction with flower pots and similar containers unless player has permission AND is in creative
+        if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null) {
+            org.bukkit.Material material = e.getClickedBlock().getType();
+            String name = material.name();
+
+            // List of protected interactive blocks
+            if (name.contains("FLOWER_POT") ||
+                name.contains("ITEM_FRAME") ||
+                name.contains("GLOW_ITEM_FRAME") ||
+                name.contains("ARMOR_STAND") ||
+                name.equals("LECTERN") ||
+                name.equals("COMPOSTER") ||
+                name.equals("CAULDRON") ||
+                name.contains("CANDLE") ||
+                name.equals("CAKE")) {
+
+                // Only allow if player has permission AND is in creative mode
+                if (!p.hasPermission("event.build") || !p.getGameMode().equals(GameMode.CREATIVE)) {
+                    e.setCancelled(true);
+                    return;
                 }
             }
         }
@@ -433,6 +511,54 @@ public class Event extends JavaPlugin implements Listener {
             return;
         }
 
+        // Prevent Tournament spectators from damaging or taking damage
+        if (tournamentEnabled && tournamentManager != null) {
+            if (tournamentManager.isSpectator(damager.getUniqueId()) || tournamentManager.isSpectator(victim.getUniqueId())) {
+                e.setCancelled(true);
+                return;
+            }
+
+            // Handle tournament PvP - check if damage will kill player
+            if (tournamentManager.isRunning() && tournamentManager.isInMatch(damager.getUniqueId()) && tournamentManager.isInMatch(victim.getUniqueId())) {
+                double damage = e.getFinalDamage();
+                double health = victim.getHealth();
+
+                // Check if this damage will kill the player
+                if (health - damage <= 0) {
+                    e.setCancelled(true); // Cancel the actual damage/death
+
+                    // Spawn blood particles at victim's location
+                    Location deathLoc = victim.getLocation().add(0, 1, 0);
+                    victim.getWorld().spawnParticle(
+                        org.bukkit.Particle.BLOCK,
+                        deathLoc,
+                        50,
+                        0.3, 0.3, 0.3, 0.1,
+                        org.bukkit.Material.REDSTONE_BLOCK.createBlockData()
+                    );
+
+                    victim.getWorld().spawnParticle(
+                        org.bukkit.Particle.DUST,
+                        deathLoc,
+                        30,
+                        0.5, 0.5, 0.5,
+                        new org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(139, 0, 0), 1.5f)
+                    );
+
+                    // Play death sounds
+                    victim.getWorld().playSound(deathLoc, Sound.ENTITY_PLAYER_HURT, 1.0f, 0.8f);
+                    victim.getWorld().playSound(deathLoc, Sound.BLOCK_HONEY_BLOCK_BREAK, 1.0f, 0.5f);
+
+                    // Handle death and set to spectator mode instantly (smooth transition)
+                    tournamentManager.handleDeath(victim);
+                    victim.setGameMode(GameMode.SPECTATOR);
+                    victim.setHealth(20); // Reset health to prevent weirdness
+                }
+                // Allow damage if it won't kill
+                return;
+            }
+        }
+
         // Track if damage was handled by any game
         boolean damageHandled = false;
 
@@ -455,20 +581,80 @@ public class Event extends JavaPlugin implements Listener {
         e.setCancelled(true);
     }
 
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onHangingBreak(HangingBreakByEntityEvent event) {
+        if (event.getRemover() instanceof Player p && p.hasPermission("event.build") && p.getGameMode().equals(GameMode.CREATIVE)) return;
+
+        event.setCancelled(true);
+    }
+
     @EventHandler
     public void onPlayerDeath(PlayerDeathEvent e) {
+        Player player = e.getEntity();
+
+        // Tournament deaths are handled in damage event for smooth transition
+        // Just prevent drops in case player dies from other causes (fall damage, etc)
+        if (tournamentEnabled && tournamentManager != null && tournamentManager.isInMatch(player.getUniqueId())) {
+            e.setKeepInventory(true);
+            e.getDrops().clear();
+            e.setKeepLevel(true);
+            e.setDroppedExp(0);
+
+            // Handle non-PvP death (fall, void, etc)
+            if (!tournamentManager.isSpectator(player.getUniqueId())) {
+                Location deathLoc = player.getLocation().add(0, 1, 0);
+                player.getWorld().spawnParticle(
+                    org.bukkit.Particle.BLOCK,
+                    deathLoc,
+                    50,
+                    0.3, 0.3, 0.3, 0.1,
+                    org.bukkit.Material.REDSTONE_BLOCK.createBlockData()
+                );
+
+                player.getWorld().spawnParticle(
+                    org.bukkit.Particle.DUST,
+                    deathLoc,
+                    30,
+                    0.5, 0.5, 0.5,
+                    new org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(139, 0, 0), 1.5f)
+                );
+
+                player.getWorld().playSound(deathLoc, Sound.ENTITY_PLAYER_HURT, 1.0f, 0.8f);
+                player.getWorld().playSound(deathLoc, Sound.BLOCK_HONEY_BLOCK_BREAK, 1.0f, 0.5f);
+
+                tournamentManager.handleDeath(player);
+
+                org.bukkit.Bukkit.getScheduler().runTaskLater(this, () -> {
+                    if (player.isOnline()) {
+                        player.spigot().respawn();
+                        player.setGameMode(GameMode.SPECTATOR);
+                    }
+                }, 1L);
+            }
+        }
+
         if (dbdEnabled && dbdManager != null) {
-            dbdManager.handleDeath(e.getEntity());
+            dbdManager.handleDeath(player);
         }
 
         if (hsEnabled && hsManager != null) {
-            hsManager.handleDeath(e.getEntity());
+            hsManager.handleDeath(player);
         }
     }
 
     @EventHandler
     public void onPlayerRespawn(org.bukkit.event.player.PlayerRespawnEvent e) {
         Player p = e.getPlayer();
+
+        // Handle Tournament respawn - respawn them in spectator mode where they died
+        if (tournamentEnabled && tournamentManager != null && tournamentManager.isSpectator(p.getUniqueId())) {
+            org.bukkit.Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (p.isOnline()) {
+                    p.setGameMode(GameMode.SPECTATOR);
+                }
+            }, 1L);
+        }
 
         // Handle HS respawn
         if (hsEnabled && hsManager != null && hsManager.isSpectator(p.getUniqueId())) {
@@ -504,6 +690,10 @@ public class Event extends JavaPlugin implements Listener {
             }
         }
 
+        if (tournamentEnabled && tournamentManager != null) {
+            tournamentManager.handleQuit(p);
+        }
+
         if (dbdEnabled && dbdManager != null) {
             dbdManager.handleQuit(p.getUniqueId());
         }
@@ -525,6 +715,14 @@ public class Event extends JavaPlugin implements Listener {
         }
 
         Player player = e.getPlayer();
+
+        // Prevent tournament players from moving during countdown
+        if (tournamentEnabled && tournamentManager != null && tournamentManager.isInCountdown()) {
+            if (tournamentManager.isPlayerInMatch(player.getUniqueId())) {
+                e.setCancelled(true);
+                return;
+            }
+        }
 
         if (dbdEnabled && dbdManager != null) {
             if (dbdManager.isPlayerDowned(player.getUniqueId())) {
@@ -622,6 +820,9 @@ public class Event extends JavaPlugin implements Listener {
             if (e.getView().getTitle().equals(ChatColor.DARK_GRAY + "Teleport to Player")) {
                 e.setCancelled(true);
 
+                // Prevent ALL types of inventory manipulation
+                e.setResult(org.bukkit.event.Event.Result.DENY);
+
                 if (e.getCurrentItem() == null || !e.getCurrentItem().hasItemMeta()) {
                     return;
                 }
@@ -641,6 +842,7 @@ public class Event extends JavaPlugin implements Listener {
                         p.sendMessage(ChatColor.RED + "Player not found!");
                     }
                 }
+                return;
             }
         }
 
@@ -672,6 +874,30 @@ public class Event extends JavaPlugin implements Listener {
         }
     }
 
+    @EventHandler
+    public void onInventoryDrag(org.bukkit.event.inventory.InventoryDragEvent e) {
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player p = (Player) e.getWhoClicked();
+
+        // Prevent HS spectators from dragging items in teleport menu
+        if (hsEnabled && hsManager != null && hsManager.isSpectator(p.getUniqueId())) {
+            if (e.getView().getTitle().equals(ChatColor.DARK_GRAY + "Teleport to Player")) {
+                e.setCancelled(true);
+                e.setResult(org.bukkit.event.Event.Result.DENY);
+                return;
+            }
+        }
+
+        // Prevent DBD spectators from dragging items in teleport menu
+        if (dbdEnabled && dbdManager != null && dbdManager.isSpectator(p.getUniqueId())) {
+            if (e.getView().getTitle().equals(ChatColor.DARK_GRAY + "Teleport to Player")) {
+                e.setCancelled(true);
+                e.setResult(org.bukkit.event.Event.Result.DENY);
+                return;
+            }
+        }
+    }
+
 
     @EventHandler
     public void onBlockBreak(BlockBreakEvent e) {
@@ -689,10 +915,9 @@ public class Event extends JavaPlugin implements Listener {
             return;
         }
 
-        // Prevent players without build permission from breaking blocks
-        if (!p.hasPermission("event.build")) {
+        // Only allow breaking blocks if player has permission AND is in creative mode
+        if (!p.hasPermission("event.build") || !p.getGameMode().equals(GameMode.CREATIVE)) {
             e.setCancelled(true);
-            p.sendMessage(ChatColor.RED + "You don't have permission to break blocks!");
             return;
         }
     }
@@ -713,10 +938,9 @@ public class Event extends JavaPlugin implements Listener {
             return;
         }
 
-        // Prevent players without build permission from placing blocks
-        if (!p.hasPermission("event.build")) {
+        // Only allow placing blocks if player has permission AND is in creative mode
+        if (!p.hasPermission("event.build") || !p.getGameMode().equals(GameMode.CREATIVE)) {
             e.setCancelled(true);
-            p.sendMessage(ChatColor.RED + "You don't have permission to place blocks!");
             return;
         }
     }
@@ -966,6 +1190,28 @@ public class Event extends JavaPlugin implements Listener {
                     }
                 }
             }
+        } else if (command.getName().equalsIgnoreCase("tournament")) {
+            if (args.length == 1) {
+                java.util.List<String> subcommands = java.util.Arrays.asList(
+                    "setspawn", "setredspawn", "setbluespawn",
+                    "setteamsize", "setduration", "setcountdown",
+                    "setkit", "clearkit", "showkit", "setteams", "start", "stop"
+                );
+                String input = args[0].toLowerCase();
+                for (String sub : subcommands) {
+                    if (sub.toLowerCase().startsWith(input)) {
+                        completions.add(sub);
+                    }
+                }
+            } else if (args.length >= 2 && args[0].equalsIgnoreCase("setteams")) {
+                // Add online player names for setteams command
+                String input = args[args.length - 1].toLowerCase();
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    if (p.getName().toLowerCase().startsWith(input)) {
+                        completions.add(p.getName());
+                    }
+                }
+            }
         }
 
         return completions;
@@ -1032,6 +1278,133 @@ public class Event extends JavaPlugin implements Listener {
         // Reset swimming pose
         if (p.isSwimming()) {
             p.setSwimming(false);
+        }
+    }
+
+    private boolean handleTournamentCommand(CommandSender sender, String[] args) {
+        if (!tournamentEnabled) {
+            sender.sendMessage(ChatColor.RED + "Tournament is disabled in config");
+            return true;
+        }
+
+        if (args.length == 0) {
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&e&l=== Tournament Commands ==="));
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setspawn &7- &fSet the lobby spawn point"));
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setredspawn &7- &fSet red team spawn location"));
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setbluespawn &7- &fSet blue team spawn location"));
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setteamsize <size> &7- &fSet max team size (1-10)"));
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setduration <minutes> &7- &fSet match time limit in minutes"));
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setcountdown <seconds> &7- &fSet pre-match countdown"));
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setkit &7- &fSet your current inventory as the kit"));
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament clearkit &7- &fClear the current kit"));
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament showkit &7- &fDisplay the current kit"));
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setteams <p1> <p2> ... &7- &fAssign players (1st half blue, 2nd half red)"));
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament start &7- &fStart the tournament match"));
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament stop &7- &fStop the current match"));
+            return true;
+        }
+
+        String sub = args[0].toLowerCase();
+        switch (sub) {
+            case "setspawn":
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage(ChatColor.RED + "Only players");
+                    return true;
+                }
+                tournamentManager.setSpawn((Player) sender);
+                return true;
+
+            case "setredspawn":
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage(ChatColor.RED + "Only players");
+                    return true;
+                }
+                tournamentManager.setRedSpawn((Player) sender);
+                return true;
+
+            case "setbluespawn":
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage(ChatColor.RED + "Only players");
+                    return true;
+                }
+                tournamentManager.setBlueSpawn((Player) sender);
+                return true;
+
+            case "setteamsize":
+                if (args.length < 2) {
+                    sender.sendMessage(ChatColor.RED + "Usage: /tournament setteamsize <size>");
+                    return true;
+                }
+                try {
+                    tournamentManager.setTeamSize(sender, Integer.parseInt(args[1]));
+                } catch (NumberFormatException e) {
+                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                }
+                return true;
+
+            case "setduration":
+                if (args.length < 2) {
+                    sender.sendMessage(ChatColor.RED + "Usage: /tournament setduration <minutes>");
+                    return true;
+                }
+                try {
+                    tournamentManager.setMatchDuration(sender, Integer.parseInt(args[1]));
+                } catch (NumberFormatException e) {
+                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                }
+                return true;
+
+            case "setcountdown":
+                if (args.length < 2) {
+                    sender.sendMessage(ChatColor.RED + "Usage: /tournament setcountdown <seconds>");
+                    return true;
+                }
+                try {
+                    tournamentManager.setCountdown(sender, Integer.parseInt(args[1]));
+                } catch (NumberFormatException e) {
+                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                }
+                return true;
+
+            case "setkit":
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage(ChatColor.RED + "Only players");
+                    return true;
+                }
+                tournamentManager.setKit((Player) sender);
+                return true;
+
+            case "clearkit":
+                tournamentManager.clearKit(sender);
+                return true;
+
+            case "showkit":
+                tournamentManager.showKit(sender);
+                return true;
+
+            case "setteams":
+                if (args.length < 3) {
+                    sender.sendMessage(ChatColor.RED + "Usage: /tournament setteams <player1> <player2> <player3> <player4>");
+                    sender.sendMessage(ChatColor.GRAY + "First half goes to Blue Team, second half goes to Red Team");
+                    return true;
+                }
+                // Pass all args except the first one (setteams) to the manager
+                String[] teamArgs = new String[args.length - 1];
+                System.arraycopy(args, 1, teamArgs, 0, args.length - 1);
+                tournamentManager.setTeams(sender, teamArgs);
+                return true;
+
+            case "start":
+                tournamentManager.start(sender);
+                return true;
+
+            case "stop":
+                tournamentManager.stop(sender);
+                return true;
+
+            default:
+                sender.sendMessage(ChatColor.RED + "Unknown subcommand. Use /tournament for help");
+                return true;
         }
     }
 }

@@ -126,8 +126,13 @@ public class DBDManager {
         if (manager == null) return;
         Scoreboard scoreboard = manager.getMainScoreboard();
 
-        hideTeam = scoreboard.getTeam("dbd_hide");
-        if (hideTeam == null) hideTeam = scoreboard.registerNewTeam("dbd_hide");
+        // Clean up existing team first to prevent duplicates on reload
+        Team existingTeam = scoreboard.getTeam("dbd_hide");
+        if (existingTeam != null) {
+            existingTeam.unregister();
+        }
+
+        hideTeam = scoreboard.registerNewTeam("dbd_hide");
         hideTeam.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
         hideTeam.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
     }
@@ -969,6 +974,13 @@ public class DBDManager {
         beingCarried.clear();
 
         Bukkit.broadcastMessage(reason);
+
+        // Close all inventories first to prevent taking items from spectator menu
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getOpenInventory() != null) {
+                p.closeInventory();
+            }
+        }
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             ScoreboardManager manager = Bukkit.getScoreboardManager();
@@ -2739,6 +2751,50 @@ public class DBDManager {
         }
 
         clearAllMedkits();
+
+        // Clean up all players' scoreboards to prevent duplicates on reload
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            Scoreboard playerBoard = p.getScoreboard();
+
+            // Remove temporary teams
+            Team hiddenSurvivors = playerBoard.getTeam("hidden_survivors");
+            if (hiddenSurvivors != null) {
+                try {
+                    hiddenSurvivors.unregister();
+                } catch (Exception e) {
+                    // Ignore
+                }
+            }
+
+            Team hiddenKiller = playerBoard.getTeam("hidden_killer");
+            if (hiddenKiller != null) {
+                try {
+                    hiddenKiller.unregister();
+                } catch (Exception e) {
+                    // Ignore
+                }
+            }
+
+            // Remove health objective
+            org.bukkit.scoreboard.Objective healthObj = playerBoard.getObjective("dbd_health");
+            if (healthObj != null) {
+                try {
+                    healthObj.unregister();
+                } catch (Exception e) {
+                    // Ignore
+                }
+            }
+        }
+
+        // Properly unregister the main hideTeam to prevent duplicates on reload
+        if (hideTeam != null) {
+            try {
+                hideTeam.unregister();
+            } catch (Exception e) {
+                plugin.getLogger().warning("Failed to unregister hideTeam: " + e.getMessage());
+            }
+            hideTeam = null;
+        }
     }
 
     // Getter methods for PlaceholderAPI

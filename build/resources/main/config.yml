@@ -1,35 +1,17 @@
 # ========================================
-# HIDE AND SEEK SETTINGS
+# GLOBAL SETTINGS
 # ========================================
-hideandseek:
+auto-teleport-on-join: true
+
+# ========================================
+# SCOREBOARD SETTINGS
+# ========================================
+scoreboard:
   enabled: true
-  min-players: 2
-  seeker-count: 1
-  seeker-size: 1.0
-  hider-size: 0.6
-  hide-time: 10
-  game-timer-minutes: 5
-
-  # Hider Effects
-  hider-jump-boost-level: 1
-  hider-speed-enabled: false
-  hider-speed-level: 1
-
-  # Seeker Effects
-  seeker-speed-enabled: false
-  seeker-speed-level: 1
-
-  # World Border Settings
-  worldborder-start-size: 200.0
-  worldborder-end-size: 20.0
-  worldborder-shrink-time: 300
-  worldborder-damage: 3.0
-
-  # Misc Settings
-  hide-nametags: true
+  update-interval: 20 # Update every second (20 ticks)
 
 # ========================================
-# DEAD BY DAYLIGHT SETTINGS
+# DEAD BY DAYLIGHT
 # ========================================
 deadbydaylight:
   enabled: true
@@ -40,36 +22,28 @@ deadbydaylight:
   killer-freeze-time: 3
   generator-repair-time: 5
   generators-required: 1
+  hide-nametags: true
 
   # Medkit Settings
   max-medkits: 5
   medkit-spawn-interval: 60
 
-  # Misc Settings
-  hide-nametags: true
-
-# ========================================
-# SCOREBOARD SETTINGS
-# ========================================
-scoreboard:
-  enabled: true
-  update-interval: 20 # Update every second (20 ticks)
-
-  # Lobby Scoreboard (when no game is running)
-  lobby:
+  # Scoreboard (Lobby - when no game is running)
+  scoreboard-lobby:
     title: '&c&lDead by Daylight'
     lines:
       - ''
       - '&eAvailable Games:'
       - '&f  • &eDead by Daylight'
-      - '&f  • &c&mHide and Seek'
+      - '&f  • &eHide and Seek'
+      - '&f  • &eTournament'
       - ''
       - '&7Waiting for game...'
       - ''
       - '&6mchangout.net'
 
-  # Dead by Daylight Scoreboard (Spectators/Default)
-  dbd:
+  # Scoreboard (Spectators/Default)
+  scoreboard-spectator:
     title: '&c&lDead by Daylight'
     hide-empty-lines: true
     lines:
@@ -83,12 +57,10 @@ scoreboard:
       - '&2Escaped: &f%event_dbd_survivors_escaped%'
       - '&4Killer: &c%event_dbd_killer_name%'
       - ''
-      - '&4Killer: &c%event_dbd_killer_name%'
-      - ''
       - '&6mchangout.net'
 
-  # Dead by Daylight - Survivor Scoreboard
-  dbd-survivor:
+  # Scoreboard (Survivor)
+  scoreboard-survivor:
     title: '&c&lDead by Daylight'
     hide-empty-lines: true
     lines:
@@ -106,8 +78,8 @@ scoreboard:
       - ' '
       - '&6mchangout.net'
 
-  # Dead by Daylight - Killer Scoreboard
-  dbd-killer:
+  # Scoreboard (Killer)
+  scoreboard-killer:
     title: '&c&lDead by Daylight'
     hide-empty-lines: true
     lines:
@@ -124,8 +96,36 @@ scoreboard:
       - ''
       - '&6mchangout.net'
 
-  # Hide and Seek Scoreboard
-  hs:
+# ========================================
+# HIDE AND SEEK
+# ========================================
+hideandseek:
+  enabled: true
+  min-players: 2
+  seeker-count: 1
+  seeker-size: 1.0
+  hider-size: 0.6
+  hide-time: 10
+  game-timer-minutes: 5
+  hide-nametags: true
+
+  # Hider Effects
+  hider-jump-boost-level: 1
+  hider-speed-enabled: false
+  hider-speed-level: 1
+
+  # Seeker Effects
+  seeker-speed-enabled: false
+  seeker-speed-level: 1
+
+  # World Border Settings
+  worldborder-start-size: 200.0
+  worldborder-end-size: 20.0
+  worldborder-shrink-time: 300
+  worldborder-damage: 3.0
+
+  # Scoreboard
+  scoreboard:
     title: '&e&lHIDE AND SEEK'
     lines:
       - ''
@@ -140,7 +140,28 @@ scoreboard:
       - '&6mchangout.net'
 
 # ========================================
-# GLOBAL SETTINGS
+# TOURNAMENT
 # ========================================
-auto-teleport-on-join: true
+tournament:
+  enabled: true
+  team-size: 1
+  countdown: 5
+  match-duration: 300
+
+  # Scoreboard
+  scoreboard:
+    title: '&6&lTOURNAMENT'
+    lines:
+      - ''
+      - '&f⏱ Time: &e%event_tournament_match_duration%'
+      - ''
+      - '&c&lRed Team &7(%event_tournament_red_players%)'
+      - '&c%event_tournament_red_team_list%'
+      - ''
+      - '&9&lBlue Team &7(%event_tournament_blue_players%)'
+      - '&9%event_tournament_blue_team_list%'
+      - ''
+      - '&7State: &f%event_tournament_state%'
+      - ''
+      - '&6mchangout.net'
 

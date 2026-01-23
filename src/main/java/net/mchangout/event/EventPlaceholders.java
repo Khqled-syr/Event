@@ -39,7 +39,13 @@ public class EventPlaceholders extends PlaceholderExpansion {
         if (params.equals("playername")) {
             if (player == null) return "";
 
-            // Check DBD first
+            // Check Tournament first
+            TournamentManager tournamentManager = plugin.getTournamentManager();
+            if (tournamentManager != null && tournamentManager.isRunning()) {
+                return formatTournamentPlayerName(player, tournamentManager);
+            }
+
+            // Check DBD
             DBDManager dbdManager = plugin.getDbdManager();
             if (dbdManager != null && dbdManager.isRunning()) {
                 return formatDBDPlayerName(player, dbdManager);
@@ -177,6 +183,61 @@ public class EventPlaceholders extends PlaceholderExpansion {
             }
         }
 
+        // Tournament placeholders
+        if (params.startsWith("tournament_") || params.startsWith("tourney_")) {
+            TournamentManager tournamentManager = plugin.getTournamentManager();
+            if (tournamentManager == null) return "";
+
+            String param = params.replace("tournament_", "").replace("tourney_", "");
+
+            switch (param) {
+                case "state":
+                    return tournamentManager.getState();
+
+                case "red_players":
+                    return String.valueOf(tournamentManager.getRedTeamSize());
+
+                case "blue_players":
+                    return String.valueOf(tournamentManager.getBlueTeamSize());
+
+                case "match_duration":
+                    return tournamentManager.getMatchDurationFormatted();
+
+                case "match_duration_seconds":
+                    return String.valueOf(tournamentManager.getMatchDurationSeconds());
+
+                case "winner":
+                    return tournamentManager.getWinner();
+
+                case "loser":
+                    return tournamentManager.getLoser();
+
+                case "is_red":
+                    return player != null && tournamentManager.isRedTeam(player.getUniqueId()) ? "true" : "false";
+
+                case "is_blue":
+                    return player != null && tournamentManager.isBlueTeam(player.getUniqueId()) ? "true" : "false";
+
+                case "is_spectator":
+                    return player != null && tournamentManager.isSpectator(player.getUniqueId()) ? "true" : "false";
+
+                case "player_health":
+                    if (player != null) {
+                        return String.valueOf(tournamentManager.getPlayerHealth(player.getUniqueId()));
+                    }
+                    return "0";
+
+                case "red_team_list":
+                    return formatTeamListWithHP(tournamentManager.getRedTeamPlayers(), tournamentManager);
+
+                case "blue_team_list":
+                    return formatTeamListWithHP(tournamentManager.getBlueTeamPlayers(), tournamentManager);
+
+                case "is_running":
+                    return tournamentManager.isRunning() ? "true" : "false";
+            }
+        }
+
         return null;
     }
 
@@ -252,6 +313,70 @@ public class EventPlaceholders extends PlaceholderExpansion {
 
         // Default: return normal name
         return name;
+    }
+
+    private String formatTournamentPlayerName(Player player, TournamentManager tournamentManager) {
+        String name = player.getName();
+        boolean isSpectator = tournamentManager.isSpectator(player.getUniqueId());
+        boolean isRed = tournamentManager.isRedTeam(player.getUniqueId());
+        boolean isBlue = tournamentManager.isBlueTeam(player.getUniqueId());
+
+        // If spectator (dead), make it italic and gray
+        if (isSpectator) {
+            return "§7§o" + name;
+        }
+
+        // If red team, make it red
+        if (isRed) {
+            return "§c" + name;
+        }
+
+        // If blue team, make it blue
+        if (isBlue) {
+            return "§9" + name;
+        }
+
+        // Default: return normal name
+        return name;
+    }
+
+    private String formatTeamListWithHP(java.util.List<String> playerNames, TournamentManager tournamentManager) {
+        if (playerNames.isEmpty()) {
+            return "§7None";
+        }
+
+        java.util.List<String> formattedPlayers = new java.util.ArrayList<>();
+        for (String playerName : playerNames) {
+            Player player = org.bukkit.Bukkit.getPlayer(playerName);
+            if (player != null) {
+                int hp = tournamentManager.getPlayerHealth(player.getUniqueId());
+                // Show player name with HP hearts (e.g., "Steve §c❤❤❤❤❤❤❤❤❤❤")
+                String hearts = formatTournamentHealthHearts(hp);
+                formattedPlayers.add(playerName + " " + hearts);
+            } else {
+                // Player offline or not found
+                formattedPlayers.add(playerName + " §7(Offline)");
+            }
+        }
+
+        return String.join("§7, ", formattedPlayers);
+    }
+
+    private String formatTournamentHealthHearts(int health) {
+        // Health is out of 20 (minecraft default)
+        int hearts = health / 2; // Convert to hearts (20 HP = 10 hearts)
+        StringBuilder result = new StringBuilder();
+
+        for (int i = 0; i < hearts; i++) {
+            result.append("§c❤");
+        }
+
+        // If odd health (half heart)
+        if (health % 2 == 1) {
+            result.append("§c❥"); // Half heart symbol
+        }
+
+        return result.toString();
     }
 }
 //

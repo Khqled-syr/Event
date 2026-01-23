@@ -16,6 +16,11 @@ commands:
     description: Dead by Daylight commands
     usage: /dbd
     permission: event.dbd
+  tournament:
+    description: Tournament commands
+    usage: /tournament
+    permission: event.tournament
+    aliases: [tourney]
 
 permissions:
   event.hs:
@@ -23,4 +28,10 @@ permissions:
     default: op
   event.dbd:
     description: Allows use of Dead by Daylight commands
+    default: op
+  event.tournament:
+    description: Allows use of Tournament commands
+    default: op
+  event.build:
+    description: Allows building in creative mode
     default: op

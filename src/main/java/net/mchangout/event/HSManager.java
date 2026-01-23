@@ -1,5 +1,6 @@
 package net.mchangout.event;
 
+import net.mchangout.core.utils.CC;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -19,7 +20,7 @@ import java.util.*;
 public class HSManager {
 
     public enum GameState {
-        LOBBY, HIDING, SEEKING
+        LOBBY, COUNTDOWN, HIDING, SEEKING
     }
 
     private final Event plugin;
@@ -48,16 +49,20 @@ public class HSManager {
     private final Set<UUID> spectators = new HashSet<>();
     private final Set<UUID> frozen = new HashSet<>();
 
+    // Track door/trapdoor states for resetting after game
+    private final Map<Location, Boolean> doorStates = new HashMap<>();
+
     private BukkitTask countdownTask;
     private BukkitTask gameTimerTask;
     private BukkitTask actionBarTask;
     private BukkitTask worldBorderTask;
     private BukkitTask autoStartTask;
     private Team hideTeam;
+    private Team aliveTeam;
     private boolean entitySizeAvailable;
     private WorldBorder worldBorder;
     private long gameStartTime;
-    private int autoStartCountdown = 0;
+    private boolean isCountingDown = false;
 
     public HSManager(Event plugin) {
         this.plugin = plugin;
@@ -113,10 +118,27 @@ public class HSManager {
         ScoreboardManager manager = Bukkit.getScoreboardManager();
         if (manager == null) return;
         Scoreboard scoreboard = manager.getMainScoreboard();
-        hideTeam = scoreboard.getTeam("hs_hide");
-        if (hideTeam == null) hideTeam = scoreboard.registerNewTeam("hs_hide");
+
+        // Clean up existing teams first to prevent duplicates on reload
+        Team existingTeam = scoreboard.getTeam("hs_hide");
+        if (existingTeam != null) {
+            existingTeam.unregister();
+        }
+        Team existingAliveTeam = scoreboard.getTeam("hs_alive");
+        if (existingAliveTeam != null) {
+            existingAliveTeam.unregister();
+        }
+
+        // Team for hiders and spectators - can see each other even when invisible
+        hideTeam = scoreboard.registerNewTeam("hs_hide");
         hideTeam.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
         hideTeam.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
+        hideTeam.setCanSeeFriendlyInvisibles(true); // Hiders can see invisible spectators
+
+        // Team for alive players - nametags hidden from everyone
+        aliveTeam = scoreboard.registerNewTeam("hs_alive");
+        aliveTeam.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
+        aliveTeam.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
     }
 
     private void setupEntitySize() {
@@ -242,64 +264,87 @@ public class HSManager {
     }
 
     public void checkAutoStart() {
-        if (state != GameState.LOBBY) return;
+        if (state != GameState.LOBBY || isCountingDown) return;
         if (spawn == null || gameStart == null) return;
 
         int onlinePlayers = Bukkit.getOnlinePlayers().size();
 
-        if (onlinePlayers >= minPlayers) {
-            // Start countdown if not already started
-            if (autoStartTask == null) {
-                autoStartCountdown = 10; // 10 second countdown
-                autoStartTask = new BukkitRunnable() {
-                    @Override
-                    public void run() {
-                        if (state != GameState.LOBBY) {
-                            cancel();
-                            autoStartTask = null;
-                            return;
-                        }
+        if (onlinePlayers >= minPlayers && !isCountingDown) {
+            startAutoStartCountdown();
+        }
+    }
 
-                        int currentPlayers = Bukkit.getOnlinePlayers().size();
-                        if (currentPlayers < minPlayers) {
-                            // Cancel auto-start if players dropped below minimum
-                            Bukkit.broadcastMessage(ChatColor.RED + "Auto-start cancelled - not enough players!");
-                            cancel();
-                            autoStartTask = null;
-                            autoStartCountdown = 0;
-                            return;
-                        }
+    private void startAutoStartCountdown() {
+        if (gameStart == null) return;
 
-                        if (autoStartCountdown <= 0) {
-                            // Start the game
-                            start(Bukkit.getConsoleSender());
-                            cancel();
-                            autoStartTask = null;
-                            autoStartCountdown = 0;
-                            return;
-                        }
+        isCountingDown = true;
+        state = GameState.COUNTDOWN;
 
-                        // Broadcast countdown
-                        String message = ChatColor.GREEN + "Game starting in " + ChatColor.YELLOW + autoStartCountdown + ChatColor.GREEN + " seconds...";
-                        Bukkit.broadcastMessage(message);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.sendMessage("");
+            p.sendMessage(ChatColor.GREEN  + "GAME STARTING IN 60 SECONDS!");
+            p.sendMessage(ChatColor.GRAY + "Get ready...");
+            p.sendMessage("");
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1.0f, 1.5f);
+        }
 
-                        // Play sound
-                        for (Player p : Bukkit.getOnlinePlayers()) {
-                            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.0f);
-                        }
+        autoStartTask = new BukkitRunnable() {
+            int timeLeft = 60;
 
-                        autoStartCountdown--;
+            @Override
+            public void run() {
+                int currentPlayers = Bukkit.getOnlinePlayers().size();
+
+                if (currentPlayers < minPlayers) {
+                    cancelAutoStart();
+                    for (Player p : Bukkit.getOnlinePlayers()) {
+                        p.sendMessage("");
+                        p.sendMessage(ChatColor.RED + "Auto-start cancelled - not enough players");
+                        p.sendMessage("");
                     }
-                }.runTaskTimer(plugin, 0L, 20L);
+                    cancel();
+                    return;
+                }
+
+                if (timeLeft == 30 || timeLeft == 15 || timeLeft == 10 || timeLeft == 5 || timeLeft == 3 || timeLeft == 2 || timeLeft == 1) {
+                    for (Player p : Bukkit.getOnlinePlayers()) {
+                        p.sendMessage("");
+                        p.sendMessage(ChatColor.YELLOW + "" + ChatColor.BOLD + "STARTING IN " + timeLeft + " SECOND" + (timeLeft > 1 ? "S" : "") + "!");
+                        p.sendMessage("");
+
+                        float pitch = 1.0f;
+                        if (timeLeft <= 3) pitch = 1.5f;
+                        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, pitch);
+                    }
+                }
+
+                if (timeLeft <= 0) {
+                    cancel();
+                    isCountingDown = false;
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        try {
+                            start(null);
+                        } catch (Exception e) {
+                            plugin.getLogger().warning("Failed to auto-start game: " + e.getMessage());
+                            cancelAutoStart();
+                        }
+                    });
+                    return;
+                }
+
+                timeLeft--;
             }
-        } else {
-            // Cancel auto-start if already running
-            if (autoStartTask != null) {
-                autoStartTask.cancel();
-                autoStartTask = null;
-                autoStartCountdown = 0;
-                Bukkit.broadcastMessage(ChatColor.RED + "Auto-start cancelled - not enough players!");
-            }
+        }.runTaskTimer(plugin, 0L, 20L);
+    }
+
+    private void cancelAutoStart() {
+        if (autoStartTask != null) {
+            autoStartTask.cancel();
+            autoStartTask = null;
+        }
+        isCountingDown = false;
+        if (state == GameState.COUNTDOWN) {
+            state = GameState.LOBBY;
         }
     }
 
@@ -307,22 +352,108 @@ public class HSManager {
         return state == GameState.HIDING || state == GameState.SEEKING;
     }
 
-    public void start(CommandSender sender) {
-        if (state != GameState.LOBBY) {
-            sender.sendMessage(ChatColor.RED + "Game already running");
+    private void scanAndSaveDoorStates() {
+        doorStates.clear();
+
+        if (gameStart == null || gameStart.getWorld() == null) {
             return;
         }
+
+        World world = gameStart.getWorld();
+        double radius = worldBorderStartSize / 2.0 + 20; // Scan a bit beyond the border
+        int minX = (int) (gameStart.getX() - radius);
+        int maxX = (int) (gameStart.getX() + radius);
+        int minZ = (int) (gameStart.getZ() - radius);
+        int maxZ = (int) (gameStart.getZ() + radius);
+        int minY = world.getMinHeight();
+        int maxY = world.getMaxHeight();
+
+        plugin.getLogger().info("Scanning doors/trapdoors in area...");
+        int count = 0;
+
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                for (int y = minY; y < maxY; y++) {
+                    Location loc = new Location(world, x, y, z);
+                    org.bukkit.block.Block block = loc.getBlock();
+                    org.bukkit.Material material = block.getType();
+
+                    // Check if it's a door or trapdoor
+                    if (isDoorOrTrapdoor(material)) {
+                        org.bukkit.block.data.BlockData blockData = block.getBlockData();
+                        boolean isOpen = false;
+
+                        if (blockData instanceof org.bukkit.block.data.Openable) {
+                            org.bukkit.block.data.Openable openable = (org.bukkit.block.data.Openable) blockData;
+                            isOpen = openable.isOpen();
+                        }
+
+                        doorStates.put(loc.clone(), isOpen);
+                        count++;
+                    }
+                }
+            }
+        }
+
+        plugin.getLogger().info("Saved " + count + " door/trapdoor states");
+    }
+
+    private boolean isDoorOrTrapdoor(org.bukkit.Material material) {
+        String name = material.name();
+        return name.contains("DOOR") || name.contains("TRAPDOOR");
+    }
+
+    private void restoreDoorStates() {
+        if (doorStates.isEmpty()) {
+            return;
+        }
+
+        plugin.getLogger().info("Restoring " + doorStates.size() + " door/trapdoor states...");
+        int restored = 0;
+
+        for (Map.Entry<Location, Boolean> entry : doorStates.entrySet()) {
+            Location loc = entry.getKey();
+            boolean wasOpen = entry.getValue();
+
+            org.bukkit.block.Block block = loc.getBlock();
+            if (isDoorOrTrapdoor(block.getType())) {
+                org.bukkit.block.data.BlockData blockData = block.getBlockData();
+
+                if (blockData instanceof org.bukkit.block.data.Openable) {
+                    org.bukkit.block.data.Openable openable = (org.bukkit.block.data.Openable) blockData;
+                    if (openable.isOpen() != wasOpen) {
+                        openable.setOpen(wasOpen);
+                        block.setBlockData(openable);
+                        restored++;
+                    }
+                }
+            }
+        }
+
+        plugin.getLogger().info("Restored " + restored + " doors/trapdoors to their original state");
+        doorStates.clear();
+    }
+
+    public void start(CommandSender sender) {
+        if (state != GameState.LOBBY && state != GameState.COUNTDOWN) {
+            if (sender != null) sender.sendMessage(CC.s("&cGame already running"));
+            return;
+        }
+
+        // Cancel auto-start if it was running
+        cancelAutoStart();
+
         if (spawn == null) {
-            sender.sendMessage(ChatColor.RED + "Set spawn first with /hs setspawn");
+            if (sender != null) sender.sendMessage(CC.s("&cSet spawn first with /hs setspawn"));
             return;
         }
         if (gameStart == null) {
-            sender.sendMessage(ChatColor.RED + "Set game start location with /hs setgamestart");
+            if (sender != null) sender.sendMessage(CC.s("&cSet game start location with /hs setgamestart"));
             return;
         }
         List<Player> players = new ArrayList<>(Bukkit.getOnlinePlayers());
         if (players.size() < minPlayers) {
-            sender.sendMessage(ChatColor.RED + "Not enough players (minimum: " + minPlayers + ")");
+            if (sender != null) sender.sendMessage(CC.s("&cNot enough players (minimum: " + minPlayers + ")"));
             return;
         }
         Collections.shuffle(players);
@@ -342,11 +473,12 @@ public class HSManager {
                     p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, seekerSpeedLevel - 1, false, false, false));
                 }
                 p.sendMessage("");
-                p.sendMessage(ChatColor.RED + "You are a SEEKER");
-                p.sendMessage(ChatColor.GRAY + "Wait for the countdown to finish");
-                p.sendMessage(ChatColor.GRAY + "Then find all the hiders");
+                p.sendMessage(CC.s("&cYou are a SEEKER"));
+                p.sendMessage(CC.s("&7Wait for the countdown to finish"));
+                p.sendMessage(CC.s("&7Then find all the hiders"));
                 p.sendMessage("");
-                p.sendTitle(ChatColor.RED + "SEEKER", ChatColor.GRAY + "Find the hiders", 10, 60, 10);
+                p.sendTitle(CC.s("&cSEEKER"), CC.s("&7Find the hiders"), 10, 60, 10);
+                // Seekers are NOT added to hideTeam so they can't see spectators
             } else {
                 hiders.add(p.getUniqueId());
                 p.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, Integer.MAX_VALUE, hiderJumpBoostLevel - 1, false, false, false));
@@ -354,14 +486,17 @@ public class HSManager {
                     p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, hiderSpeedLevel - 1, false, false, false));
                 }
                 p.sendMessage("");
-                p.sendMessage(ChatColor.AQUA + "You are a HIDER");
-                p.sendMessage(ChatColor.GRAY + "Hide from the seekers");
-                p.sendMessage(ChatColor.GRAY + "You are smaller to help you hide");
+                p.sendMessage(CC.s("&bYou are a HIDER"));
+                p.sendMessage(CC.s("&7Hide from the seekers"));
+                p.sendMessage(CC.s("&7You are smaller to help you hide"));
                 p.sendMessage("");
-                p.sendTitle(ChatColor.AQUA + "HIDER", ChatColor.GRAY + "Go hide now", 10, 60, 10);
+                p.sendTitle(CC.s("&bHIDER"), CC.s("&7Go hide now"), 10, 60, 10);
+                // Add hiders to hideTeam so they can see spectators
+                hideTeam.addEntry(p.getName());
             }
+            // Add ALL players to aliveTeam to hide their nametags
+            aliveTeam.addEntry(p.getName());
             p.teleport(gameStart);
-            hideTeam.addEntry(p.getName());
             p.setPlayerListName("");
         }
 
@@ -369,6 +504,9 @@ public class HSManager {
             gameStart.getWorld().setDifficulty(Difficulty.NORMAL);
             plugin.getLogger().info("Set world difficulty to NORMAL");
         }
+
+        // Save door/trapdoor states before game starts
+        scanAndSaveDoorStates();
 
         applySizes();
         state = GameState.HIDING;
@@ -402,7 +540,7 @@ public class HSManager {
                     }
                     state = GameState.SEEKING;
                     gameStartTime = System.currentTimeMillis();
-                    Bukkit.broadcastMessage(ChatColor.RED + "Seekers released! Run hiders!");
+                    Bukkit.broadcastMessage(CC.s("&cSeekers released! Run hiders!"));
 
                     setupWorldBorder();
                     startGameTimer();
@@ -411,7 +549,7 @@ public class HSManager {
                     cancel();
                     return;
                 }
-                String msg = ChatColor.YELLOW + "Seekers released in " + ChatColor.RED + t + ChatColor.YELLOW + " seconds";
+                String msg = CC.s("&eSeekers released in &c" + t + "&e seconds");
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     p.sendMessage(msg);
                     if (t <= 5) {
@@ -422,8 +560,8 @@ public class HSManager {
             }
         }.runTaskTimer(plugin, 20L, 20L);
 
-        Bukkit.broadcastMessage(ChatColor.GREEN + "Hide and Seek started!");
-        Bukkit.broadcastMessage(ChatColor.AQUA + "Hiders go hide now!");
+        Bukkit.broadcastMessage(CC.s("&aHide and Seek started!"));
+        Bukkit.broadcastMessage(CC.s("&bHiders go hide now!"));
     }
 
     private void setupWorldBorder() {
@@ -441,7 +579,7 @@ public class HSManager {
         plugin.getLogger().info("Starting size: " + worldBorderStartSize + " -> Ending size: " + worldBorderEndSize + " over " + worldBorderShrinkTime + " seconds");
         plugin.getLogger().info("Border damage: " + worldBorderDamage + " hearts per second");
 
-        Bukkit.broadcastMessage(ChatColor.YELLOW + "World border is shrinking! Stay inside!");
+        Bukkit.broadcastMessage(CC.s("&eWorld border is shrinking! Stay inside!"));
 
         // Start repeating task to damage players outside border (even when standing still)
         if (worldBorderTask != null) worldBorderTask.cancel();
@@ -467,7 +605,7 @@ public class HSManager {
 
                         if (distance > damageRadius) {
                             p.damage(worldBorderDamage);
-                            p.sendMessage(ChatColor.RED + "You're outside the world border! Get back inside!");
+                            p.sendMessage(CC.s("&cYou're outside the world border! Get back inside!"));
                         }
                     }
                 }
@@ -480,7 +618,7 @@ public class HSManager {
 
                         if (distance > damageRadius) {
                             p.damage(worldBorderDamage);
-                            p.sendMessage(ChatColor.RED + "You're outside the world border! Get back inside!");
+                            p.sendMessage(CC.s("&cYou're outside the world border! Get back inside!"));
                         }
                     }
                 }
@@ -611,11 +749,7 @@ public class HSManager {
             worldBorderTask.cancel();
             worldBorderTask = null;
         }
-        if (autoStartTask != null) {
-            autoStartTask.cancel();
-            autoStartTask = null;
-            autoStartCountdown = 0;
-        }
+        cancelAutoStart();
 
         if (worldBorder != null && gameStart != null) {
             World world = gameStart.getWorld();
@@ -624,6 +758,13 @@ public class HSManager {
                 plugin.getLogger().info("World border reset");
             }
             worldBorder = null;
+        }
+
+        // Close all inventories first to prevent taking items from spectator menu
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getOpenInventory() != null) {
+                p.closeInventory();
+            }
         }
 
         for (UUID id : seekers) {
@@ -645,12 +786,24 @@ public class HSManager {
         hiders.clear();
         spectators.clear();
         frozen.clear();
+
+        // Restore door/trapdoor states after game ends
+        restoreDoorStates();
+
         state = GameState.LOBBY;
+
+        // Check if we should auto-start again (only if plugin is still enabled)
+        if (plugin.isEnabled()) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                checkAutoStart();
+            }, 20L);
+        }
     }
 
     private void resetPlayer(Player p) {
         if (p == null) return;
         hideTeam.removeEntry(p.getName());
+        aliveTeam.removeEntry(p.getName());
         p.setPlayerListName(p.getName());
 
         // Clear inventory (removes compass and any other items)
@@ -663,6 +816,10 @@ public class HSManager {
         } else {
             resetPlayerScale(p);
         }
+
+        // Reset step height to default
+        resetStepHeight(p);
+
         p.removePotionEffect(PotionEffectType.BLINDNESS);
         p.removePotionEffect(PotionEffectType.INVISIBILITY);
         p.removePotionEffect(PotionEffectType.JUMP_BOOST);
@@ -710,6 +867,10 @@ public class HSManager {
                         } else {
                             setPlayerScale(p, Double.parseDouble(hiderSizeKey));
                         }
+
+                        // Increase step height so hiders can walk up stairs without jumping
+                        increaseStepHeight(p);
+
                         hiderApplied++;
                     }
                 }
@@ -745,6 +906,34 @@ public class HSManager {
         }
     }
 
+    private void increaseStepHeight(Player p) {
+        try {
+            AttributeInstance attr = p.getAttribute(Attribute.STEP_HEIGHT);
+            if (attr != null) {
+                // Set step height to 1.0 (default is 0.6) so they can walk up stairs without jumping
+                attr.setBaseValue(1.0);
+                plugin.getLogger().info("Increased step height for " + p.getName() + " to 1.0");
+            } else {
+                plugin.getLogger().warning("STEP_HEIGHT attribute not available for " + p.getName());
+            }
+        } catch (Exception e) {
+            plugin.getLogger().warning("Failed to increase step height for " + p.getName() + ": " + e.getMessage());
+        }
+    }
+
+    private void resetStepHeight(Player p) {
+        try {
+            AttributeInstance attr = p.getAttribute(Attribute.STEP_HEIGHT);
+            if (attr != null) {
+                // Reset to default step height (0.6)
+                attr.setBaseValue(0.6);
+                plugin.getLogger().info("Reset step height for " + p.getName() + " to 0.6");
+            }
+        } catch (Exception e) {
+            plugin.getLogger().warning("Failed to reset step height for " + p.getName() + ": " + e.getMessage());
+        }
+    }
+
     public void handleMove(Player p, Location from, Location to) {
         if (state != GameState.HIDING) return;
         if (!seekers.contains(p.getUniqueId())) return;
@@ -769,10 +958,18 @@ public class HSManager {
         spectators.add(victim.getUniqueId());
 
         victim.teleport(gameStart);
+        // Make spectator invisible - hiders can see them (same team + setCanSeeFriendlyInvisibles), seekers cannot
         victim.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
+        victim.setGameMode(GameMode.ADVENTURE);
         victim.setAllowFlight(true);
         victim.setFlying(true);
         giveSpectatorCompass(victim);
+
+        // Remove from aliveTeam and add to hideTeam so spectators are visible to remaining hiders
+        aliveTeam.removeEntry(victim.getName());
+        hideTeam.addEntry(victim.getName());
+        victim.setPlayerListName("");
+
         victim.sendMessage("");
         victim.sendMessage(ChatColor.RED + "You were found!");
         victim.sendMessage(ChatColor.GRAY + "You are now spectating invisibly");
@@ -838,14 +1035,16 @@ public class HSManager {
                     p.teleport(gameStart);
                 }
 
-                // Make them spectator like when they're found - invisible with flight
+                // Make them spectator invisible - hiders can see them (same team), seekers cannot
                 p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
+                p.setGameMode(GameMode.ADVENTURE);
                 p.setAllowFlight(true);
                 p.setFlying(true);
 
                 giveSpectatorCompass(p);
 
-                // Hide their name in tab list
+                // Remove from aliveTeam (no longer alive) and add to hideTeam (spectators visible to hiders)
+                aliveTeam.removeEntry(p.getName());
                 hideTeam.addEntry(p.getName());
                 p.setPlayerListName("");
 
@@ -1002,19 +1201,30 @@ public class HSManager {
     public void handleLateJoin(Player p) {
         if (state == GameState.LOBBY) return;
 
-        spectators.add(p.getUniqueId());
+        UUID id = p.getUniqueId();
+
+        // Remove from hiders/seekers if they were in the game before leaving
+        boolean wasHider = hiders.remove(id);
+        boolean wasSeeker = seekers.remove(id);
+        frozen.remove(id);
+
+        // Add to spectators
+        spectators.add(id);
 
         if (gameStart != null) {
             p.teleport(gameStart);
         }
 
-        p.setGameMode(GameMode.ADVENTURE);
+        // Make them spectator invisible - hiders can see them (same team), seekers cannot
         p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
+        p.setGameMode(GameMode.ADVENTURE);
         p.setAllowFlight(true);
         p.setFlying(true);
 
         giveSpectatorCompass(p);
 
+        // Remove from aliveTeam (if they were there) and add to hideTeam (spectators visible to hiders)
+        aliveTeam.removeEntry(p.getName());
         hideTeam.addEntry(p.getName());
         p.setPlayerListName("");
 
@@ -1025,11 +1235,59 @@ public class HSManager {
         p.sendMessage("");
         p.sendTitle(ChatColor.YELLOW + "SPECTATING", ChatColor.GRAY + "Game in progress", 10, 60, 10);
 
-        plugin.getLogger().info(p.getName() + " joined during game - set as spectator");
+        plugin.getLogger().info(p.getName() + " joined during game - set as spectator" +
+            (wasHider ? " (was hider)" : wasSeeker ? " (was seeker)" : ""));
+
+        // Check if game should end because all hiders or seekers are gone
+        if (state == GameState.SEEKING && hiders.isEmpty()) {
+            Bukkit.broadcastMessage(ChatColor.RED + "Seekers win! All hiders are eliminated!");
+
+            for (UUID seekerId : seekers) {
+                Player seeker = Bukkit.getPlayer(seekerId);
+                if (seeker != null) {
+                    seeker.sendTitle(ChatColor.GOLD + "VICTORY!", "", 10, 60, 20);
+                    seeker.playSound(seeker.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
+                }
+            }
+
+            new BukkitRunnable() {
+                @Override
+                public void run() {
+                    stopGame(ChatColor.GRAY + "Game ended");
+                }
+            }.runTaskLater(plugin, 100L);
+        } else if ((state == GameState.SEEKING || state == GameState.HIDING) && seekers.isEmpty()) {
+            Bukkit.broadcastMessage(ChatColor.AQUA + "Hiders win! All seekers left the game!");
+
+            for (UUID hiderId : hiders) {
+                Player hider = Bukkit.getPlayer(hiderId);
+                if (hider != null) {
+                    hider.sendTitle(ChatColor.GOLD + "VICTORY!", ChatColor.AQUA + "All seekers left!", 10, 60, 20);
+                    hider.playSound(hider.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
+                }
+            }
+
+            new BukkitRunnable() {
+                @Override
+                public void run() {
+                    stopGame(ChatColor.GRAY + "Game ended");
+                }
+            }.runTaskLater(plugin, 100L);
+        }
     }
 
     public void cleanup() {
-        stopGame(ChatColor.GRAY + "Server shutting down");
+        stopGame(CC.s("&7Server shutting down"));
+
+        // Properly unregister the team to prevent duplicates on reload
+        if (hideTeam != null) {
+            try {
+                hideTeam.unregister();
+            } catch (Exception e) {
+                plugin.getLogger().warning("Failed to unregister hideTeam: " + e.getMessage());
+            }
+            hideTeam = null;
+        }
     }
 
     public GameState getState() {

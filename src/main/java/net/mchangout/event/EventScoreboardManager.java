@@ -46,46 +46,51 @@ public class EventScoreboardManager {
 
         DBDManager dbdManager = plugin.getDbdManager();
         HSManager hsManager = plugin.getHsManager();
+        TournamentManager tournamentManager = plugin.getTournamentManager();
 
-        // Determine which game is active
+        // Determine which game is active (priority: Tournament > DBD > HS)
+        boolean tournamentActive = tournamentManager != null && tournamentManager.isRunning();
         boolean dbdActive = dbdManager != null && dbdManager.isRunning();
         boolean hsActive = hsManager != null && hsManager.getState() != HSManager.GameState.LOBBY;
 
         List<String> lines;
         String title;
 
-        if (dbdActive) {
+        if (tournamentActive) {
+            title = plugin.getConfig().getString("tournament.scoreboard.title", "&6&lTOURNAMENT");
+            lines = plugin.getConfig().getStringList("tournament.scoreboard.lines");
+        } else if (dbdActive) {
             // Check if player is killer or survivor for role-specific scoreboard
             boolean isKiller = dbdManager.isKiller(player.getUniqueId());
             boolean isSurvivor = dbdManager.isSurvivor(player.getUniqueId());
 
             if (isKiller) {
-                title = plugin.getConfig().getString("scoreboard.dbd-killer.title", "&4&lKILLER");
-                lines = plugin.getConfig().getStringList("scoreboard.dbd-killer.lines");
+                title = plugin.getConfig().getString("deadbydaylight.scoreboard-killer.title", "&4&lKILLER");
+                lines = plugin.getConfig().getStringList("deadbydaylight.scoreboard-killer.lines");
                 // Fallback to regular DBD scoreboard if killer-specific doesn't exist
                 if (lines.isEmpty()) {
                     plugin.getLogger().warning("Killer scoreboard lines empty, using default DBD scoreboard");
-                    lines = plugin.getConfig().getStringList("scoreboard.dbd.lines");
+                    lines = plugin.getConfig().getStringList("deadbydaylight.scoreboard-spectator.lines");
                 }
             } else if (isSurvivor) {
-                title = plugin.getConfig().getString("scoreboard.dbd-survivor.title", "&b&lSURVIVOR");
-                lines = plugin.getConfig().getStringList("scoreboard.dbd-survivor.lines");
+                title = plugin.getConfig().getString("deadbydaylight.scoreboard-survivor.title", "&b&lSURVIVOR");
+                lines = plugin.getConfig().getStringList("deadbydaylight.scoreboard-survivor.lines");
                 // Fallback to regular DBD scoreboard if survivor-specific doesn't exist
                 if (lines.isEmpty()) {
                     plugin.getLogger().warning("Survivor scoreboard lines empty, using default DBD scoreboard");
-                    lines = plugin.getConfig().getStringList("scoreboard.dbd.lines");
+                    lines = plugin.getConfig().getStringList("deadbydaylight.scoreboard-spectator.lines");
                 }
             } else {
                 // Spectator or default
-                title = plugin.getConfig().getString("scoreboard.dbd.title", "&c&lDEAD BY DAYLIGHT");
-                lines = plugin.getConfig().getStringList("scoreboard.dbd.lines");
+                title = plugin.getConfig().getString("deadbydaylight.scoreboard-spectator.title", "&c&lDEAD BY DAYLIGHT");
+                lines = plugin.getConfig().getStringList("deadbydaylight.scoreboard-spectator.lines");
             }
         } else if (hsActive) {
-            title = plugin.getConfig().getString("scoreboard.hs.title", "&e&lHIDE AND SEEK");
-            lines = plugin.getConfig().getStringList("scoreboard.hs.lines");
+            title = plugin.getConfig().getString("hideandseek.scoreboard.title", "&e&lHIDE AND SEEK");
+            lines = plugin.getConfig().getStringList("hideandseek.scoreboard.lines");
         } else {
-            title = plugin.getConfig().getString("scoreboard.lobby.title", "&6&lEVENT LOBBY");
-            lines = plugin.getConfig().getStringList("scoreboard.lobby.lines");
+            title = plugin.getConfig().getString("deadbydaylight.scoreboard-lobby.title", "&6&lEVENT LOBBY");
+            lines = plugin.getConfig().getStringList("deadbydaylight.scoreboard-lobby.lines");
         }
 
         // Process title
@@ -94,10 +99,10 @@ public class EventScoreboardManager {
             title = PlaceholderAPI.setPlaceholders(player, title);
         }
 
-        // Get player's current scoreboard (don't create new one to preserve existing objectives)
+        // Get player's current scoreboard
         Scoreboard scoreboard = player.getScoreboard();
 
-        // Get or create sidebar objective (this won't interfere with health displays)
+        // Get or create sidebar objective (clean up duplicates if found)
         Objective objective = scoreboard.getObjective("event_sidebar");
         if (objective == null) {
             objective = scoreboard.registerNewObjective("event_sidebar", Criteria.DUMMY, title);
@@ -127,7 +132,7 @@ public class EventScoreboardManager {
 
             if (isNowEmpty && !wasOriginallyEmpty) {
                 // Line became empty after placeholder processing
-                boolean hideEmpty = plugin.getConfig().getBoolean("scoreboard.dbd.hide-empty-lines", true);
+                boolean hideEmpty = plugin.getConfig().getBoolean("deadbydaylight.scoreboard-spectator.hide-empty-lines", true);
                 if (hideEmpty && dbdActive) {
                     continue;
                 }
@@ -210,14 +215,31 @@ public class EventScoreboardManager {
     public void cleanup() {
         if (updateTask != null && !updateTask.isCancelled()) {
             updateTask.cancel();
+            updateTask = null;
         }
 
-        // Remove sidebar objective from all players
+        // Remove sidebar objective from all players and clear their entries
         for (Player player : Bukkit.getOnlinePlayers()) {
             Scoreboard scoreboard = player.getScoreboard();
             Objective objective = scoreboard.getObjective("event_sidebar");
             if (objective != null) {
+                // Clear all scores before unregistering to prevent ghost entries
+                for (String entry : scoreboard.getEntries()) {
+                    if (entry.startsWith("§r")) { // Our unique prefix
+                        scoreboard.resetScores(entry);
+                    }
+                }
                 objective.unregister();
+            }
+        }
+
+        // Also check main scoreboard for any leftover objectives
+        ScoreboardManager manager = Bukkit.getScoreboardManager();
+        if (manager != null) {
+            Scoreboard mainBoard = manager.getMainScoreboard();
+            Objective mainObjective = mainBoard.getObjective("event_sidebar");
+            if (mainObjective != null) {
+                mainObjective.unregister();
             }
         }
 
