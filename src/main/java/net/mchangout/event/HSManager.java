@@ -1,6 +1,6 @@
 package net.mchangout.event;
 
-import net.mchangout.core.utils.CC;
+import me.khqled.core.utils.CC;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -147,7 +147,7 @@ public class HSManager {
         if (entitySizeAvailable) {
             plugin.getLogger().info("========================================");
             plugin.getLogger().info("EntitySize plugin FOUND - Using EntitySize");
-            plugin.getLogger().info("Version: " + p.getDescription().getVersion());
+            plugin.getLogger().info("Version: " + p.getPluginMeta().getVersion());
             plugin.getLogger().info("Seeker size key: " + seekerSizeKey);
             plugin.getLogger().info("Hider size key: " + hiderSizeKey);
             plugin.getLogger().info("========================================");
@@ -164,62 +164,62 @@ public class HSManager {
     public void setSpawn(Player player) {
         spawn = player.getLocation().clone();
         saveLocation("hideandseek.spawn", spawn);
-        player.sendMessage(ChatColor.GREEN + "Spawn set");
+        player.sendMessage(Text.c("&a" + "Spawn set"));
     }
 
     public void setGameStart(Player player) {
         gameStart = player.getLocation().clone();
         saveLocation("hideandseek.game-start", gameStart);
-        player.sendMessage(ChatColor.GREEN + "Game start location set");
+        player.sendMessage(Text.c("&a" + "Game start location set"));
     }
 
     public void setSeekerCount(CommandSender sender, int count) {
         seekerCount = count;
         plugin.getConfig().set("hideandseek.seeker-count", seekerCount);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Seeker count set to " + ChatColor.YELLOW + count);
+        sender.sendMessage(Text.c("&a" + "Seeker count set to " + "&e" + count));
     }
 
     public void setSeekerSize(CommandSender sender, String size) {
         seekerSizeKey = size;
         plugin.getConfig().set("hideandseek.seeker-size", seekerSizeKey);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Seeker size set to " + ChatColor.YELLOW + size);
+        sender.sendMessage(Text.c("&a" + "Seeker size set to " + "&e" + size));
     }
 
     public void setHiderSize(CommandSender sender, String size) {
         hiderSizeKey = size;
         plugin.getConfig().set("hideandseek.hider-size", size);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Hider size set to " + ChatColor.YELLOW + size);
+        sender.sendMessage(Text.c("&a" + "Hider size set to " + "&e" + size));
     }
 
     public void setGameTimer(CommandSender sender, int minutes) {
         gameTimerMinutes = minutes;
         plugin.getConfig().set("hideandseek.game-timer-minutes", minutes);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Game timer set to " + ChatColor.YELLOW + minutes + " minutes");
+        sender.sendMessage(Text.c("&a" + "Game timer set to " + "&e" + minutes + " minutes"));
     }
 
     public void setHideTime(CommandSender sender, int seconds) {
         hideTime = seconds;
         plugin.getConfig().set("hideandseek.hide-time", seconds);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Hide time set to " + ChatColor.YELLOW + seconds + " seconds");
+        sender.sendMessage(Text.c("&a" + "Hide time set to " + "&e" + seconds + " seconds"));
     }
 
     public void setMinPlayers(CommandSender sender, int min) {
         minPlayers = min;
         plugin.getConfig().set("hideandseek.min-players", min);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Minimum players set to " + ChatColor.YELLOW + min);
+        sender.sendMessage(Text.c("&a" + "Minimum players set to " + "&e" + min));
     }
 
     public void setHiderJumpBoost(CommandSender sender, int level) {
         hiderJumpBoostLevel = level;
         plugin.getConfig().set("hideandseek.hider-jump-boost-level", level);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Hider jump boost level set to " + ChatColor.YELLOW + level);
+        sender.sendMessage(Text.c("&a" + "Hider jump boost level set to " + "&e" + level));
     }
 
     public void setHiderSpeed(CommandSender sender, boolean enabled, int level) {
@@ -228,7 +228,7 @@ public class HSManager {
         plugin.getConfig().set("hideandseek.hider-speed-enabled", enabled);
         plugin.getConfig().set("hideandseek.hider-speed-level", level);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Hider speed " + (enabled ? "enabled" : "disabled") + " (level " + level + ")");
+        sender.sendMessage(Text.c("&a" + "Hider speed " + (enabled ? "enabled" : "disabled") + " (level " + level + ")"));
     }
 
     public void setSeekerSpeed(CommandSender sender, boolean enabled, int level) {
@@ -237,7 +237,7 @@ public class HSManager {
         plugin.getConfig().set("hideandseek.seeker-speed-enabled", enabled);
         plugin.getConfig().set("hideandseek.seeker-speed-level", level);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Seeker speed " + (enabled ? "enabled" : "disabled") + " (level " + level + ")");
+        sender.sendMessage(Text.c("&a" + "Seeker speed " + (enabled ? "enabled" : "disabled") + " (level " + level + ")"));
     }
 
     public void setWorldBorder(CommandSender sender, double startSize, double endSize, int shrinkTime) {
@@ -248,7 +248,7 @@ public class HSManager {
         plugin.getConfig().set("hideandseek.worldborder-end-size", endSize);
         plugin.getConfig().set("hideandseek.worldborder-shrink-time", shrinkTime);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "World border configured: " + startSize + " -> " + endSize + " over " + shrinkTime + "s");
+        sender.sendMessage(Text.c("&a" + "World border configured: " + startSize + " -> " + endSize + " over " + shrinkTime + "s"));
     }
 
     public Location getSpawn() {
@@ -281,10 +281,10 @@ public class HSManager {
         state = GameState.COUNTDOWN;
 
         for (Player p : Bukkit.getOnlinePlayers()) {
-            p.sendMessage("");
-            p.sendMessage(ChatColor.GREEN  + "GAME STARTING IN 60 SECONDS!");
-            p.sendMessage(ChatColor.GRAY + "Get ready...");
-            p.sendMessage("");
+            p.sendMessage(Text.c(""));
+            p.sendMessage(Text.c("&a"  + "GAME STARTING IN 60 SECONDS!"));
+            p.sendMessage(Text.c("&7" + "Get ready..."));
+            p.sendMessage(Text.c(""));
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1.0f, 1.5f);
         }
 
@@ -298,9 +298,9 @@ public class HSManager {
                 if (currentPlayers < minPlayers) {
                     cancelAutoStart();
                     for (Player p : Bukkit.getOnlinePlayers()) {
-                        p.sendMessage("");
-                        p.sendMessage(ChatColor.RED + "Auto-start cancelled - not enough players");
-                        p.sendMessage("");
+                        p.sendMessage(Text.c(""));
+                        p.sendMessage(Text.c("&c" + "Auto-start cancelled - not enough players"));
+                        p.sendMessage(Text.c(""));
                     }
                     cancel();
                     return;
@@ -308,9 +308,9 @@ public class HSManager {
 
                 if (timeLeft == 30 || timeLeft == 15 || timeLeft == 10 || timeLeft == 5 || timeLeft == 3 || timeLeft == 2 || timeLeft == 1) {
                     for (Player p : Bukkit.getOnlinePlayers()) {
-                        p.sendMessage("");
-                        p.sendMessage(ChatColor.YELLOW + "" + ChatColor.BOLD + "STARTING IN " + timeLeft + " SECOND" + (timeLeft > 1 ? "S" : "") + "!");
-                        p.sendMessage("");
+                        p.sendMessage(Text.c(""));
+                        p.sendMessage(Text.c("&e" + "" + "&l" + "STARTING IN " + timeLeft + " SECOND" + (timeLeft > 1 ? "S" : "") + "!"));
+                        p.sendMessage(Text.c(""));
 
                         float pitch = 1.0f;
                         if (timeLeft <= 3) pitch = 1.5f;
@@ -436,7 +436,7 @@ public class HSManager {
 
     public void start(CommandSender sender) {
         if (state != GameState.LOBBY && state != GameState.COUNTDOWN) {
-            if (sender != null) sender.sendMessage(CC.s("&cGame already running"));
+            if (sender != null) sender.sendMessage(Text.c(CC.s("&cGame already running")));
             return;
         }
 
@@ -444,16 +444,16 @@ public class HSManager {
         cancelAutoStart();
 
         if (spawn == null) {
-            if (sender != null) sender.sendMessage(CC.s("&cSet spawn first with /hs setspawn"));
+            if (sender != null) sender.sendMessage(Text.c(CC.s("&cSet spawn first with /hs setspawn")));
             return;
         }
         if (gameStart == null) {
-            if (sender != null) sender.sendMessage(CC.s("&cSet game start location with /hs setgamestart"));
+            if (sender != null) sender.sendMessage(Text.c(CC.s("&cSet game start location with /hs setgamestart")));
             return;
         }
         List<Player> players = new ArrayList<>(Bukkit.getOnlinePlayers());
         if (players.size() < minPlayers) {
-            if (sender != null) sender.sendMessage(CC.s("&cNot enough players (minimum: " + minPlayers + ")"));
+            if (sender != null) sender.sendMessage(Text.c(CC.s("&cNot enough players (minimum: " + minPlayers + ")")));
             return;
         }
         Collections.shuffle(players);
@@ -472,12 +472,12 @@ public class HSManager {
                 if (seekerSpeedEnabled) {
                     p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, seekerSpeedLevel - 1, false, false, false));
                 }
-                p.sendMessage("");
-                p.sendMessage(CC.s("&cYou are a SEEKER"));
-                p.sendMessage(CC.s("&7Wait for the countdown to finish"));
-                p.sendMessage(CC.s("&7Then find all the hiders"));
-                p.sendMessage("");
-                p.sendTitle(CC.s("&cSEEKER"), CC.s("&7Find the hiders"), 10, 60, 10);
+                p.sendMessage(Text.c(""));
+                p.sendMessage(Text.c(CC.s("&cYou are a SEEKER")));
+                p.sendMessage(Text.c(CC.s("&7Wait for the countdown to finish")));
+                p.sendMessage(Text.c(CC.s("&7Then find all the hiders")));
+                p.sendMessage(Text.c(""));
+                p.showTitle(Text.title(CC.s("&cSEEKER"), CC.s("&7Find the hiders"), 10, 60, 10));
                 // Seekers are NOT added to hideTeam so they can't see spectators
             } else {
                 hiders.add(p.getUniqueId());
@@ -485,19 +485,19 @@ public class HSManager {
                 if (hiderSpeedEnabled) {
                     p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, hiderSpeedLevel - 1, false, false, false));
                 }
-                p.sendMessage("");
-                p.sendMessage(CC.s("&bYou are a HIDER"));
-                p.sendMessage(CC.s("&7Hide from the seekers"));
-                p.sendMessage(CC.s("&7You are smaller to help you hide"));
-                p.sendMessage("");
-                p.sendTitle(CC.s("&bHIDER"), CC.s("&7Go hide now"), 10, 60, 10);
+                p.sendMessage(Text.c(""));
+                p.sendMessage(Text.c(CC.s("&bYou are a HIDER")));
+                p.sendMessage(Text.c(CC.s("&7Hide from the seekers")));
+                p.sendMessage(Text.c(CC.s("&7You are smaller to help you hide")));
+                p.sendMessage(Text.c(""));
+                p.showTitle(Text.title(CC.s("&bHIDER"), CC.s("&7Go hide now"), 10, 60, 10));
                 // Add hiders to hideTeam so they can see spectators
                 hideTeam.addEntry(p.getName());
             }
             // Add ALL players to aliveTeam to hide their nametags
             aliveTeam.addEntry(p.getName());
             p.teleport(gameStart);
-            p.setPlayerListName("");
+            p.playerListName(Text.cOrNull(""));
         }
 
         if (gameStart != null && gameStart.getWorld() != null) {
@@ -540,7 +540,7 @@ public class HSManager {
                     }
                     state = GameState.SEEKING;
                     gameStartTime = System.currentTimeMillis();
-                    Bukkit.broadcastMessage(CC.s("&cSeekers released! Run hiders!"));
+                    Bukkit.broadcast(Text.c(CC.s("&cSeekers released! Run hiders!")));
 
                     setupWorldBorder();
                     startGameTimer();
@@ -551,7 +551,7 @@ public class HSManager {
                 }
                 String msg = CC.s("&eSeekers released in &c" + t + "&e seconds");
                 for (Player p : Bukkit.getOnlinePlayers()) {
-                    p.sendMessage(msg);
+                    p.sendMessage(Text.c(msg));
                     if (t <= 5) {
                         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.0f + (t * 0.1f));
                     }
@@ -560,8 +560,8 @@ public class HSManager {
             }
         }.runTaskTimer(plugin, 20L, 20L);
 
-        Bukkit.broadcastMessage(CC.s("&aHide and Seek started!"));
-        Bukkit.broadcastMessage(CC.s("&bHiders go hide now!"));
+        Bukkit.broadcast(Text.c(CC.s("&aHide and Seek started!")));
+        Bukkit.broadcast(Text.c(CC.s("&bHiders go hide now!")));
     }
 
     private void setupWorldBorder() {
@@ -572,14 +572,14 @@ public class HSManager {
         worldBorder = world.getWorldBorder();
         worldBorder.setCenter(gameStart.getX(), gameStart.getZ());
         worldBorder.setSize(worldBorderStartSize);
-        worldBorder.setSize(worldBorderEndSize, worldBorderShrinkTime);
+        worldBorder.changeSize(worldBorderEndSize, worldBorderShrinkTime * 20L);
         worldBorder.setDamageAmount(worldBorderDamage);
 
         plugin.getLogger().info("World border set - Center: " + gameStart.getX() + ", " + gameStart.getZ());
         plugin.getLogger().info("Starting size: " + worldBorderStartSize + " -> Ending size: " + worldBorderEndSize + " over " + worldBorderShrinkTime + " seconds");
         plugin.getLogger().info("Border damage: " + worldBorderDamage + " hearts per second");
 
-        Bukkit.broadcastMessage(CC.s("&eWorld border is shrinking! Stay inside!"));
+        Bukkit.broadcast(Text.c(CC.s("&eWorld border is shrinking! Stay inside!")));
 
         // Start repeating task to damage players outside border (even when standing still)
         if (worldBorderTask != null) worldBorderTask.cancel();
@@ -605,7 +605,7 @@ public class HSManager {
 
                         if (distance > damageRadius) {
                             p.damage(worldBorderDamage);
-                            p.sendMessage(CC.s("&cYou're outside the world border! Get back inside!"));
+                            p.sendMessage(Text.c(CC.s("&cYou're outside the world border! Get back inside!")));
                         }
                     }
                 }
@@ -618,7 +618,7 @@ public class HSManager {
 
                         if (distance > damageRadius) {
                             p.damage(worldBorderDamage);
-                            p.sendMessage(CC.s("&cYou're outside the world border! Get back inside!"));
+                            p.sendMessage(Text.c(CC.s("&cYou're outside the world border! Get back inside!")));
                         }
                     }
                 }
@@ -640,7 +640,7 @@ public class HSManager {
 
         if (distance > damageRadius) {
             p.damage(worldBorderDamage);
-            p.sendMessage(ChatColor.RED + "You're outside the world border! Get back inside!");
+            p.sendMessage(Text.c("&c" + "You're outside the world border! Get back inside!"));
         }
     }
 
@@ -660,13 +660,13 @@ public class HSManager {
                 }
 
                 if (timeLeft <= 0) {
-                    Bukkit.broadcastMessage(ChatColor.GOLD + "Time's up!");
-                    Bukkit.broadcastMessage(ChatColor.AQUA + "Hiders win! They survived!");
+                    Bukkit.broadcast(Text.c("&6" + "Time's up!"));
+                    Bukkit.broadcast(Text.c("&b" + "Hiders win! They survived!"));
 
                     for (UUID id : hiders) {
                         Player p = Bukkit.getPlayer(id);
                         if (p != null) {
-                            p.sendTitle(ChatColor.GOLD + "VICTORY!", ChatColor.AQUA + "You survived!", 10, 60, 20);
+                            p.showTitle(Text.title("&6" + "VICTORY!", "&b" + "You survived!", 10, 60, 20));
                             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
                         }
                     }
@@ -674,7 +674,7 @@ public class HSManager {
                     new BukkitRunnable() {
                         @Override
                         public void run() {
-                            stopGame(ChatColor.GRAY + "Game ended");
+                            stopGame("&7" + "Game ended");
                         }
                     }.runTaskLater(plugin, 100L);
 
@@ -683,8 +683,8 @@ public class HSManager {
                 }
 
                 if (timeLeft == 60 || timeLeft == 30 || timeLeft == 10 || timeLeft <= 5) {
-                    String timeMsg = ChatColor.YELLOW + "Time remaining: " + ChatColor.RED + timeLeft + ChatColor.YELLOW + " seconds";
-                    Bukkit.broadcastMessage(timeMsg);
+                    String timeMsg = "&e" + "Time remaining: " + "&c" + timeLeft + "&e" + " seconds";
+                    Bukkit.broadcast(Text.c(timeMsg));
 
                     for (Player p : Bukkit.getOnlinePlayers()) {
                         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.5f);
@@ -695,8 +695,8 @@ public class HSManager {
             }
         }.runTaskTimer(plugin, 20L, 20L);
 
-        Bukkit.broadcastMessage(ChatColor.YELLOW + "Game timer: " + ChatColor.GREEN + gameTimerMinutes + " minutes");
-        Bukkit.broadcastMessage(ChatColor.GRAY + "Hiders win if they survive!");
+        Bukkit.broadcast(Text.c("&e" + "Game timer: " + "&a" + gameTimerMinutes + " minutes"));
+        Bukkit.broadcast(Text.c("&7" + "Hiders win if they survive!"));
     }
 
     private void startActionBar() {
@@ -711,10 +711,10 @@ public class HSManager {
                 }
 
                 int hidersAlive = hiders.size();
-                String actionBarText = ChatColor.AQUA + "Hiders Alive: " + ChatColor.YELLOW + hidersAlive;
+                String actionBarText = "&b" + "Hiders Alive: " + "&e" + hidersAlive;
 
                 for (Player p : Bukkit.getOnlinePlayers()) {
-                    p.sendActionBar(actionBarText);
+                    p.sendActionBar(Text.c(actionBarText));
                 }
             }
         }.runTaskTimer(plugin, 0L, 20L);
@@ -722,16 +722,16 @@ public class HSManager {
 
     public void stop(CommandSender sender) {
         if (state == GameState.LOBBY) {
-            sender.sendMessage(ChatColor.RED + "No game running");
+            sender.sendMessage(Text.c("&c" + "No game running"));
             return;
         }
-        stopGame(ChatColor.GRAY + "Game stopped");
-        sender.sendMessage(ChatColor.YELLOW + "Game stopped");
+        stopGame("&7" + "Game stopped");
+        sender.sendMessage(Text.c("&e" + "Game stopped"));
     }
 
     private void stopGame(String msg) {
         if (state == GameState.LOBBY) return;
-        Bukkit.broadcastMessage(msg);
+        Bukkit.broadcast(Text.c(msg));
 
         if (countdownTask != null) {
             countdownTask.cancel();
@@ -804,7 +804,7 @@ public class HSManager {
         if (p == null) return;
         hideTeam.removeEntry(p.getName());
         aliveTeam.removeEntry(p.getName());
-        p.setPlayerListName(p.getName());
+        p.playerListName(Text.cOrNull(p.getName()));
 
         // Clear inventory (removes compass and any other items)
         p.getInventory().clear();
@@ -968,34 +968,34 @@ public class HSManager {
         // Remove from aliveTeam and add to hideTeam so spectators are visible to remaining hiders
         aliveTeam.removeEntry(victim.getName());
         hideTeam.addEntry(victim.getName());
-        victim.setPlayerListName("");
+        victim.playerListName(Text.cOrNull(""));
 
-        victim.sendMessage("");
-        victim.sendMessage(ChatColor.RED + "You were found!");
-        victim.sendMessage(ChatColor.GRAY + "You are now spectating invisibly");
-        victim.sendMessage(ChatColor.GRAY + "Right-click compass to teleport to players");
-        victim.sendMessage("");
-        victim.sendTitle(ChatColor.RED + "FOUND!", ChatColor.GRAY + "Spectating", 10, 40, 10);
+        victim.sendMessage(Text.c(""));
+        victim.sendMessage(Text.c("&c" + "You were found!"));
+        victim.sendMessage(Text.c("&7" + "You are now spectating invisibly"));
+        victim.sendMessage(Text.c("&7" + "Right-click compass to teleport to players"));
+        victim.sendMessage(Text.c(""));
+        victim.showTitle(Text.title("&c" + "FOUND!", "&7" + "Spectating", 10, 40, 10));
         victim.playSound(victim.getLocation(), Sound.ENTITY_PLAYER_DEATH, 1.0f, 1.0f);
 
-        damager.sendMessage(ChatColor.GREEN + "You found " + ChatColor.YELLOW + victim.getName());
+        damager.sendMessage(Text.c("&a" + "You found " + "&e" + victim.getName()));
         damager.playSound(damager.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.0f);
 
-        Bukkit.broadcastMessage(ChatColor.YELLOW + victim.getName() + ChatColor.GRAY + " was found!");
+        Bukkit.broadcast(Text.c("&e" + victim.getName() + "&7" + " was found!"));
 
         if (hiders.isEmpty()) {
-            Bukkit.broadcastMessage(ChatColor.RED + "Seekers win! All hiders found!");
+            Bukkit.broadcast(Text.c("&c" + "Seekers win! All hiders found!"));
             for (UUID id : seekers) {
                 Player p = Bukkit.getPlayer(id);
                 if (p != null) {
-                    p.sendTitle(ChatColor.GOLD + "VICTORY!", "", 10, 60, 20);
+                    p.showTitle(Text.title("&6" + "VICTORY!", "", 10, 60, 20));
                     p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
                 }
             }
             new BukkitRunnable() {
                 @Override
                 public void run() {
-                    stopGame(ChatColor.GRAY + "Game ended");
+                    stopGame("&7" + "Game ended");
                 }
             }.runTaskLater(plugin, 100L);
         }
@@ -1009,7 +1009,7 @@ public class HSManager {
         frozen.remove(id);
         if (state == GameState.SEEKING || state == GameState.HIDING) {
             if (seekers.isEmpty() || hiders.isEmpty()) {
-                stopGame(ChatColor.RED + "Game ended - not enough players");
+                stopGame("&c" + "Game ended - not enough players");
             }
         }
     }
@@ -1046,54 +1046,54 @@ public class HSManager {
                 // Remove from aliveTeam (no longer alive) and add to hideTeam (spectators visible to hiders)
                 aliveTeam.removeEntry(p.getName());
                 hideTeam.addEntry(p.getName());
-                p.setPlayerListName("");
+                p.playerListName(Text.cOrNull(""));
 
-                p.sendMessage("");
-                p.sendMessage(ChatColor.RED + "You died!");
-                p.sendMessage(ChatColor.GRAY + "You are now spectating invisibly");
-                p.sendMessage(ChatColor.GRAY + "Right-click compass to teleport to players");
-                p.sendMessage("");
+                p.sendMessage(Text.c(""));
+                p.sendMessage(Text.c("&c" + "You died!"));
+                p.sendMessage(Text.c("&7" + "You are now spectating invisibly"));
+                p.sendMessage(Text.c("&7" + "Right-click compass to teleport to players"));
+                p.sendMessage(Text.c(""));
             }
         }.runTaskLater(plugin, 1L);
 
         // Broadcast death message
         if (wasHider) {
-            Bukkit.broadcastMessage(ChatColor.YELLOW + p.getName() + ChatColor.GRAY + " died and is now spectating!");
+            Bukkit.broadcast(Text.c("&e" + p.getName() + "&7" + " died and is now spectating!"));
 
             // Check if all hiders are gone
             if (hiders.isEmpty()) {
-                Bukkit.broadcastMessage(ChatColor.RED + "Seekers win! All hiders are eliminated!");
+                Bukkit.broadcast(Text.c("&c" + "Seekers win! All hiders are eliminated!"));
                 for (UUID seekerId : seekers) {
                     Player seeker = Bukkit.getPlayer(seekerId);
                     if (seeker != null) {
-                        seeker.sendTitle(ChatColor.GOLD + "VICTORY!", "", 10, 60, 20);
+                        seeker.showTitle(Text.title("&6" + "VICTORY!", "", 10, 60, 20));
                         seeker.playSound(seeker.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
                     }
                 }
                 new BukkitRunnable() {
                     @Override
                     public void run() {
-                        stopGame(ChatColor.GRAY + "Game ended");
+                        stopGame("&7" + "Game ended");
                     }
                 }.runTaskLater(plugin, 100L);
             }
         } else if (wasSeeker) {
-            Bukkit.broadcastMessage(ChatColor.YELLOW + p.getName() + ChatColor.GRAY + " (Seeker) died and is now spectating!");
+            Bukkit.broadcast(Text.c("&e" + p.getName() + "&7" + " (Seeker) died and is now spectating!"));
 
             // Check if all seekers are gone - HIDERS WIN!
             if (seekers.isEmpty()) {
-                Bukkit.broadcastMessage(ChatColor.AQUA + "Hiders win! All seekers are eliminated!");
+                Bukkit.broadcast(Text.c("&b" + "Hiders win! All seekers are eliminated!"));
                 for (UUID hiderId : hiders) {
                     Player hider = Bukkit.getPlayer(hiderId);
                     if (hider != null) {
-                        hider.sendTitle(ChatColor.GOLD + "VICTORY!", ChatColor.AQUA + "All seekers died!", 10, 60, 20);
+                        hider.showTitle(Text.title("&6" + "VICTORY!", "&b" + "All seekers died!", 10, 60, 20));
                         hider.playSound(hider.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
                     }
                 }
                 new BukkitRunnable() {
                     @Override
                     public void run() {
-                        stopGame(ChatColor.GRAY + "Game ended");
+                        stopGame("&7" + "Game ended");
                     }
                 }.runTaskLater(plugin, 100L);
             }
@@ -1128,10 +1128,10 @@ public class HSManager {
         org.bukkit.inventory.ItemStack compass = new org.bukkit.inventory.ItemStack(org.bukkit.Material.COMPASS);
         org.bukkit.inventory.meta.ItemMeta meta = compass.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName(ChatColor.AQUA + "Teleport to Player");
+            meta.displayName(Text.c("&b" + "Teleport to Player"));
             java.util.List<String> lore = new java.util.ArrayList<>();
-            lore.add(ChatColor.GRAY + "Right-click to open menu");
-            meta.setLore(lore);
+            lore.add("&7" + "Right-click to open menu");
+            meta.lore(Text.lore(lore));
             compass.setItemMeta(meta);
         }
         p.getInventory().setItem(0, compass);
@@ -1157,7 +1157,7 @@ public class HSManager {
         }
 
         // Create inventory GUI with dynamic size
-        org.bukkit.inventory.Inventory inv = Bukkit.createInventory(null, invSize, ChatColor.DARK_GRAY + "Teleport to Player");
+        org.bukkit.inventory.Inventory inv = Bukkit.createInventory(null, invSize, Text.c("&8" + "Teleport to Player"));
 
         // Add seekers with their player heads
         for (UUID seekerId : seekers) {
@@ -1167,10 +1167,10 @@ public class HSManager {
                 org.bukkit.inventory.meta.SkullMeta meta = (org.bukkit.inventory.meta.SkullMeta) item.getItemMeta();
                 if (meta != null) {
                     meta.setOwningPlayer(seeker);
-                    meta.setDisplayName(ChatColor.RED + "Seeker: " + ChatColor.YELLOW + seeker.getName());
+                    meta.displayName(Text.c("&c" + "Seeker: " + "&e" + seeker.getName()));
                     java.util.List<String> lore = new java.util.ArrayList<>();
-                    lore.add(ChatColor.GRAY + "Click to teleport");
-                    meta.setLore(lore);
+                    lore.add("&7" + "Click to teleport");
+                    meta.lore(Text.lore(lore));
                     item.setItemMeta(meta);
                 }
                 inv.addItem(item);
@@ -1185,10 +1185,10 @@ public class HSManager {
                 org.bukkit.inventory.meta.SkullMeta meta = (org.bukkit.inventory.meta.SkullMeta) item.getItemMeta();
                 if (meta != null) {
                     meta.setOwningPlayer(hider);
-                    meta.setDisplayName(ChatColor.AQUA + "Hider: " + ChatColor.YELLOW + hider.getName());
+                    meta.displayName(Text.c("&b" + "Hider: " + "&e" + hider.getName()));
                     java.util.List<String> lore = new java.util.ArrayList<>();
-                    lore.add(ChatColor.GRAY + "Click to teleport");
-                    meta.setLore(lore);
+                    lore.add("&7" + "Click to teleport");
+                    meta.lore(Text.lore(lore));
                     item.setItemMeta(meta);
                 }
                 inv.addItem(item);
@@ -1226,26 +1226,26 @@ public class HSManager {
         // Remove from aliveTeam (if they were there) and add to hideTeam (spectators visible to hiders)
         aliveTeam.removeEntry(p.getName());
         hideTeam.addEntry(p.getName());
-        p.setPlayerListName("");
+        p.playerListName(Text.cOrNull(""));
 
-        p.sendMessage("");
-        p.sendMessage(ChatColor.YELLOW + "Game in progress!");
-        p.sendMessage(ChatColor.GRAY + "You are spectating invisibly");
-        p.sendMessage(ChatColor.GRAY + "Right-click compass to teleport to players");
-        p.sendMessage("");
-        p.sendTitle(ChatColor.YELLOW + "SPECTATING", ChatColor.GRAY + "Game in progress", 10, 60, 10);
+        p.sendMessage(Text.c(""));
+        p.sendMessage(Text.c("&e" + "Game in progress!"));
+        p.sendMessage(Text.c("&7" + "You are spectating invisibly"));
+        p.sendMessage(Text.c("&7" + "Right-click compass to teleport to players"));
+        p.sendMessage(Text.c(""));
+        p.showTitle(Text.title("&e" + "SPECTATING", "&7" + "Game in progress", 10, 60, 10));
 
         plugin.getLogger().info(p.getName() + " joined during game - set as spectator" +
             (wasHider ? " (was hider)" : wasSeeker ? " (was seeker)" : ""));
 
         // Check if game should end because all hiders or seekers are gone
         if (state == GameState.SEEKING && hiders.isEmpty()) {
-            Bukkit.broadcastMessage(ChatColor.RED + "Seekers win! All hiders are eliminated!");
+            Bukkit.broadcast(Text.c("&c" + "Seekers win! All hiders are eliminated!"));
 
             for (UUID seekerId : seekers) {
                 Player seeker = Bukkit.getPlayer(seekerId);
                 if (seeker != null) {
-                    seeker.sendTitle(ChatColor.GOLD + "VICTORY!", "", 10, 60, 20);
+                    seeker.showTitle(Text.title("&6" + "VICTORY!", "", 10, 60, 20));
                     seeker.playSound(seeker.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
                 }
             }
@@ -1253,16 +1253,16 @@ public class HSManager {
             new BukkitRunnable() {
                 @Override
                 public void run() {
-                    stopGame(ChatColor.GRAY + "Game ended");
+                    stopGame("&7" + "Game ended");
                 }
             }.runTaskLater(plugin, 100L);
         } else if ((state == GameState.SEEKING || state == GameState.HIDING) && seekers.isEmpty()) {
-            Bukkit.broadcastMessage(ChatColor.AQUA + "Hiders win! All seekers left the game!");
+            Bukkit.broadcast(Text.c("&b" + "Hiders win! All seekers left the game!"));
 
             for (UUID hiderId : hiders) {
                 Player hider = Bukkit.getPlayer(hiderId);
                 if (hider != null) {
-                    hider.sendTitle(ChatColor.GOLD + "VICTORY!", ChatColor.AQUA + "All seekers left!", 10, 60, 20);
+                    hider.showTitle(Text.title("&6" + "VICTORY!", "&b" + "All seekers left!", 10, 60, 20));
                     hider.playSound(hider.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
                 }
             }
@@ -1270,7 +1270,7 @@ public class HSManager {
             new BukkitRunnable() {
                 @Override
                 public void run() {
-                    stopGame(ChatColor.GRAY + "Game ended");
+                    stopGame("&7" + "Game ended");
                 }
             }.runTaskLater(plugin, 100L);
         }

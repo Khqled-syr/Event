@@ -1,6 +1,6 @@
 package net.mchangout.event;
 
-import net.mchangout.core.utils.CC;
+import me.khqled.core.utils.CC;
 import org.bukkit.*;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -105,7 +105,7 @@ public class Event extends JavaPlugin implements Listener {
     public boolean onCommand(@NonNull CommandSender sender, Command command, @NonNull String label, String @NonNull [] args) {
         if (command.getName().equalsIgnoreCase("dbd")) {
             if (!sender.hasPermission("event.dbd")) {
-                sender.sendMessage(ChatColor.RED + "You don't have permission to use this command!");
+                sender.sendMessage(Text.c("&c" + "You don't have permission to use this command!"));
                 return true;
             }
             return handleDBDCommand(sender, args);
@@ -113,7 +113,7 @@ public class Event extends JavaPlugin implements Listener {
 
         if (command.getName().equalsIgnoreCase("tournament") || command.getName().equalsIgnoreCase("tourney")) {
             if (!sender.hasPermission("event.tournament")) {
-                sender.sendMessage(ChatColor.RED + "You don't have permission to use this command!");
+                sender.sendMessage(Text.c("&c" + "You don't have permission to use this command!"));
                 return true;
             }
             return handleTournamentCommand(sender, args);
@@ -122,164 +122,164 @@ public class Event extends JavaPlugin implements Listener {
         if (!command.getName().equalsIgnoreCase("hs")) return false;
 
         if (!sender.hasPermission("event.hs")) {
-            sender.sendMessage(ChatColor.RED + "You don't have permission to use this command!");
+            sender.sendMessage(Text.c("&c" + "You don't have permission to use this command!"));
             return true;
         }
 
         if (!hsEnabled) {
-            sender.sendMessage(ChatColor.RED + "Hide and seek is disabled in config");
+            sender.sendMessage(Text.c("&c" + "Hide and seek is disabled in config"));
             return true;
         }
 
         if (args.length == 0) {
-            sender.sendMessage(ChatColor.YELLOW + "=== Hide and Seek Commands ===");
-            sender.sendMessage(ChatColor.GRAY + "/hs setspawn - Set spawn location");
-            sender.sendMessage(ChatColor.GRAY + "/hs setgamestart - Set game start location");
-            sender.sendMessage(ChatColor.GRAY + "/hs setseekers <count> - Set seeker count");
-            sender.sendMessage(ChatColor.GRAY + "/hs setseekersize <size> - Set seeker size");
-            sender.sendMessage(ChatColor.GRAY + "/hs sethidersize <size> - Set hider size");
-            sender.sendMessage(ChatColor.GRAY + "/hs settimer <minutes> - Set game timer");
-            sender.sendMessage(ChatColor.GRAY + "/hs sethidetime <seconds> - Set hide time");
-            sender.sendMessage(ChatColor.GRAY + "/hs setminplayers <count> - Set min players");
-            sender.sendMessage(ChatColor.GRAY + "/hs hiderjump <level> - Set hider jump boost");
-            sender.sendMessage(ChatColor.GRAY + "/hs hiderspeed <on/off> <level> - Toggle hider speed");
-            sender.sendMessage(ChatColor.GRAY + "/hs seekerspeed <on/off> <level> - Toggle seeker speed");
-            sender.sendMessage(ChatColor.GRAY + "/hs worldborder <start> <end> <time> - Configure border");
-            sender.sendMessage(ChatColor.GRAY + "/hs test - Test EntitySize");
-            sender.sendMessage(ChatColor.GRAY + "/hs start - Start game");
-            sender.sendMessage(ChatColor.GRAY + "/hs stop - Stop game");
+            sender.sendMessage(Text.c("&e" + "=== Hide and Seek Commands ==="));
+            sender.sendMessage(Text.c("&7" + "/hs setspawn - Set spawn location"));
+            sender.sendMessage(Text.c("&7" + "/hs setgamestart - Set game start location"));
+            sender.sendMessage(Text.c("&7" + "/hs setseekers <count> - Set seeker count"));
+            sender.sendMessage(Text.c("&7" + "/hs setseekersize <size> - Set seeker size"));
+            sender.sendMessage(Text.c("&7" + "/hs sethidersize <size> - Set hider size"));
+            sender.sendMessage(Text.c("&7" + "/hs settimer <minutes> - Set game timer"));
+            sender.sendMessage(Text.c("&7" + "/hs sethidetime <seconds> - Set hide time"));
+            sender.sendMessage(Text.c("&7" + "/hs setminplayers <count> - Set min players"));
+            sender.sendMessage(Text.c("&7" + "/hs hiderjump <level> - Set hider jump boost"));
+            sender.sendMessage(Text.c("&7" + "/hs hiderspeed <on/off> <level> - Toggle hider speed"));
+            sender.sendMessage(Text.c("&7" + "/hs seekerspeed <on/off> <level> - Toggle seeker speed"));
+            sender.sendMessage(Text.c("&7" + "/hs worldborder <start> <end> <time> - Configure border"));
+            sender.sendMessage(Text.c("&7" + "/hs test - Test EntitySize"));
+            sender.sendMessage(Text.c("&7" + "/hs start - Start game"));
+            sender.sendMessage(Text.c("&7" + "/hs stop - Stop game"));
             return true;
         }
         String sub = args[0].toLowerCase();
         switch (sub) {
             case "test":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 Player p = (Player) sender;
-                sender.sendMessage(ChatColor.YELLOW + "Testing EntitySize plugin...");
-                sender.sendMessage(ChatColor.GRAY + "Setting your size to 0.5...");
+                sender.sendMessage(Text.c("&e" + "Testing EntitySize plugin..."));
+                sender.sendMessage(Text.c("&7" + "Setting your size to 0.5..."));
                 boolean success = getServer().dispatchCommand(getServer().getConsoleSender(), "entitysize player " + p.getName() + " 0.5");
-                sender.sendMessage(success ? ChatColor.GREEN + "Command executed! Check if you're smaller." : ChatColor.RED + "Command failed!");
-                sender.sendMessage(ChatColor.GRAY + "Use '/entitysize player " + p.getName() + " 1.0' to reset");
+                sender.sendMessage(Text.c(success ? "&a" + "Command executed! Check if you're smaller." : "&c" + "Command failed!"));
+                sender.sendMessage(Text.c("&7" + "Use '/entitysize player " + p.getName() + " 1.0' to reset"));
                 return true;
             case "setspawn":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 hsManager.setSpawn((Player) sender);
                 return true;
             case "setgamestart":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 hsManager.setGameStart((Player) sender);
                 return true;
             case "setseekers":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /hs setseekers <count>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /hs setseekers <count>"));
                     return true;
                 }
                 try {
                     hsManager.setSeekerCount(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "setseekersize":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /hs setseekersize <key>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /hs setseekersize <key>"));
                     return true;
                 }
                 hsManager.setSeekerSize(sender, args[1]);
                 return true;
             case "sethidersize":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /hs sethidersize <key>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /hs sethidersize <key>"));
                     return true;
                 }
                 hsManager.setHiderSize(sender, args[1]);
                 return true;
             case "settimer":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /hs settimer <minutes>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /hs settimer <minutes>"));
                     return true;
                 }
                 try {
                     hsManager.setGameTimer(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "sethidetime":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /hs sethidetime <seconds>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /hs sethidetime <seconds>"));
                     return true;
                 }
                 try {
                     hsManager.setHideTime(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "setminplayers":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /hs setminplayers <count>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /hs setminplayers <count>"));
                     return true;
                 }
                 try {
                     hsManager.setMinPlayers(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "hiderjump":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /hs hiderjump <level>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /hs hiderjump <level>"));
                     return true;
                 }
                 try {
                     hsManager.setHiderJumpBoost(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "hiderspeed":
                 if (args.length < 3) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /hs hiderspeed <on/off> <level>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /hs hiderspeed <on/off> <level>"));
                     return true;
                 }
                 try {
                     boolean enabled = args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("true");
                     hsManager.setHiderSpeed(sender, enabled, Integer.parseInt(args[2]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "seekerspeed":
                 if (args.length < 3) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /hs seekerspeed <on/off> <level>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /hs seekerspeed <on/off> <level>"));
                     return true;
                 }
                 try {
                     boolean enabled = args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("true");
                     hsManager.setSeekerSpeed(sender, enabled, Integer.parseInt(args[2]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "worldborder":
                 if (args.length < 4) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /hs worldborder <start> <end> <shrinktime>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /hs worldborder <start> <end> <shrinktime>"));
                     return true;
                 }
                 try {
                     hsManager.setWorldBorder(sender, Double.parseDouble(args[1]), Double.parseDouble(args[2]), Integer.parseInt(args[3]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid numbers");
+                    sender.sendMessage(Text.c("&c" + "Invalid numbers"));
                 }
                 return true;
             case "start":
@@ -290,27 +290,27 @@ public class Event extends JavaPlugin implements Listener {
                 return true;
             case "eliminate":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /hs eliminate <player>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /hs eliminate <player>"));
                     return true;
                 }
                 Player target = Bukkit.getPlayer(args[1]);
                 if (target == null) {
-                    sender.sendMessage(ChatColor.RED + "Player not found!");
+                    sender.sendMessage(Text.c("&c" + "Player not found!"));
                     return true;
                 }
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players can use this command");
+                    sender.sendMessage(Text.c("&c" + "Only players can use this command"));
                     return true;
                 }
                 Player seeker = (Player) sender;
                 if (hsManager.handleDamage(seeker, target)) {
-                    sender.sendMessage(ChatColor.GREEN + "Successfully eliminated " + target.getName());
+                    sender.sendMessage(Text.c("&a" + "Successfully eliminated " + target.getName()));
                 } else {
-                    sender.sendMessage(ChatColor.RED + "Could not eliminate player (check console for details)");
+                    sender.sendMessage(Text.c("&c" + "Could not eliminate player (check console for details)"));
                 }
                 return true;
             default:
-                sender.sendMessage(ChatColor.RED + "Unknown subcommand");
+                sender.sendMessage(Text.c("&c" + "Unknown subcommand"));
                 return true;
         }
     }
@@ -318,7 +318,7 @@ public class Event extends JavaPlugin implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        e.setJoinMessage(null);
+        e.joinMessage(null);
 
         getServer().getScheduler().runTaskLater(this, () -> {
             if (p.isOnline()) {
@@ -343,9 +343,9 @@ public class Event extends JavaPlugin implements Listener {
         String countDisplay = formatPlayerCount(playerCount);
 
         for (Player player : Bukkit.getOnlinePlayers()) {
-            player.sendMessage("");
-            player.sendMessage(ChatColor.GREEN + p.getName() + ChatColor.GRAY + " joined the game " + ChatColor.AQUA + countDisplay);
-            player.sendMessage("");
+            player.sendMessage(Text.c(""));
+            player.sendMessage(Text.c("&a" + p.getName() + "&7" + " joined the game " + "&b" + countDisplay));
+            player.sendMessage(Text.c(""));
             player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.0f);
         }
 
@@ -676,16 +676,16 @@ public class Event extends JavaPlugin implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
-        e.setQuitMessage(null);
+        e.quitMessage(null);
 
         int playerCount = Bukkit.getOnlinePlayers().size() - 1;
         String countDisplay = formatPlayerCount(playerCount);
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!player.equals(p)) {
-                player.sendMessage("");
-                player.sendMessage(ChatColor.RED + p.getName() + ChatColor.GRAY + " left the game " + ChatColor.AQUA + countDisplay);
-                player.sendMessage("");
+                player.sendMessage(Text.c(""));
+                player.sendMessage(Text.c("&c" + p.getName() + "&7" + " left the game " + "&b" + countDisplay));
+                player.sendMessage(Text.c(""));
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.5f, 0.8f);
             }
         }
@@ -727,8 +727,7 @@ public class Event extends JavaPlugin implements Listener {
         if (dbdEnabled && dbdManager != null) {
             if (dbdManager.isPlayerDowned(player.getUniqueId())) {
                 e.setCancelled(true);
-                if (!player.isSwimming() || player.getPose() != org.bukkit.entity.Pose.SWIMMING) {
-                    player.setSwimming(true);
+                if (player.getPose() != org.bukkit.entity.Pose.SWIMMING) {
                     player.setPose(org.bukkit.entity.Pose.SWIMMING, true);
                 }
                 return;
@@ -817,7 +816,7 @@ public class Event extends JavaPlugin implements Listener {
 
         // Handle HS spectator teleport menu
         if (hsEnabled && hsManager != null && hsManager.isSpectator(p.getUniqueId())) {
-            if (e.getView().getTitle().equals(ChatColor.DARK_GRAY + "Teleport to Player")) {
+            if (Text.plain(e.getView().title()).equals("Teleport to Player")) {
                 e.setCancelled(true);
 
                 // Prevent ALL types of inventory manipulation
@@ -827,19 +826,19 @@ public class Event extends JavaPlugin implements Listener {
                     return;
                 }
 
-                String displayName = e.getCurrentItem().getItemMeta().getDisplayName();
+                String displayName = Text.plain(e.getCurrentItem().getItemMeta().displayName());
                 // Extract player name from display name (format: "Role: PlayerName")
                 String[] parts = displayName.split(": ");
                 if (parts.length == 2) {
-                    String targetName = ChatColor.stripColor(parts[1]);
+                    String targetName = parts[1].trim();
                     Player target = Bukkit.getPlayer(targetName);
                     if (target != null && target.isOnline()) {
                         p.teleport(target.getLocation());
-                        p.sendMessage(ChatColor.GREEN + "Teleported to " + ChatColor.YELLOW + target.getName());
+                        p.sendMessage(Text.c("&a" + "Teleported to " + "&e" + target.getName()));
                         p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 1.0f);
                         p.closeInventory();
                     } else {
-                        p.sendMessage(ChatColor.RED + "Player not found!");
+                        p.sendMessage(Text.c("&c" + "Player not found!"));
                     }
                 }
                 return;
@@ -848,26 +847,26 @@ public class Event extends JavaPlugin implements Listener {
 
         // Handle DBD spectator teleport menu
         if (dbdEnabled && dbdManager != null && dbdManager.isSpectator(p.getUniqueId())) {
-            if (e.getView().getTitle().equals(ChatColor.DARK_GRAY + "Teleport to Player")) {
+            if (Text.plain(e.getView().title()).equals("Teleport to Player")) {
                 e.setCancelled(true);
 
                 if (e.getCurrentItem() == null || !e.getCurrentItem().hasItemMeta()) {
                     return;
                 }
 
-                String displayName = e.getCurrentItem().getItemMeta().getDisplayName();
+                String displayName = Text.plain(e.getCurrentItem().getItemMeta().displayName());
                 // Extract player name from display name (format: "Role: PlayerName")
                 String[] parts = displayName.split(": ");
                 if (parts.length == 2) {
-                    String targetName = ChatColor.stripColor(parts[1]);
+                    String targetName = parts[1].trim();
                     Player target = Bukkit.getPlayer(targetName);
                     if (target != null && target.isOnline()) {
                         p.teleport(target.getLocation());
-                        p.sendMessage(ChatColor.GREEN + "Teleported to " + ChatColor.YELLOW + target.getName());
+                        p.sendMessage(Text.c("&a" + "Teleported to " + "&e" + target.getName()));
                         p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 1.0f);
                         p.closeInventory();
                     } else {
-                        p.sendMessage(ChatColor.RED + "Player not found!");
+                        p.sendMessage(Text.c("&c" + "Player not found!"));
                     }
                 }
             }
@@ -881,7 +880,7 @@ public class Event extends JavaPlugin implements Listener {
 
         // Prevent HS spectators from dragging items in teleport menu
         if (hsEnabled && hsManager != null && hsManager.isSpectator(p.getUniqueId())) {
-            if (e.getView().getTitle().equals(ChatColor.DARK_GRAY + "Teleport to Player")) {
+            if (Text.plain(e.getView().title()).equals("Teleport to Player")) {
                 e.setCancelled(true);
                 e.setResult(org.bukkit.event.Event.Result.DENY);
                 return;
@@ -890,7 +889,7 @@ public class Event extends JavaPlugin implements Listener {
 
         // Prevent DBD spectators from dragging items in teleport menu
         if (dbdEnabled && dbdManager != null && dbdManager.isSpectator(p.getUniqueId())) {
-            if (e.getView().getTitle().equals(ChatColor.DARK_GRAY + "Teleport to Player")) {
+            if (Text.plain(e.getView().title()).equals("Teleport to Player")) {
                 e.setCancelled(true);
                 e.setResult(org.bukkit.event.Event.Result.DENY);
                 return;
@@ -953,186 +952,186 @@ public class Event extends JavaPlugin implements Listener {
 
     private boolean handleDBDCommand(CommandSender sender, String[] args) {
         if (!dbdEnabled) {
-            sender.sendMessage(ChatColor.RED + "Dead by Daylight is disabled in config");
+            sender.sendMessage(Text.c("&c" + "Dead by Daylight is disabled in config"));
             return true;
         }
         if (args.length == 0) {
-            sender.sendMessage(ChatColor.YELLOW + "=== Dead by Daylight Commands ===");
-            sender.sendMessage(ChatColor.GRAY + "/dbd setspawn - Set spawn location");
-            sender.sendMessage(ChatColor.GRAY + "/dbd setgamestart - Set game start location");
-            sender.sendMessage(ChatColor.GRAY + "/dbd setexitportalpos1 - Set exit portal position 1");
-            sender.sendMessage(ChatColor.GRAY + "/dbd setexitportalpos2 - Set exit portal position 2");
-            sender.sendMessage(ChatColor.GRAY + "/dbd setarenacorner1 - Set arena corner 1 for medkit spawning");
-            sender.sendMessage(ChatColor.GRAY + "/dbd setarenacorner2 - Set arena corner 2 for medkit spawning");
-            sender.sendMessage(ChatColor.GRAY + "/dbd setdowntime <seconds> - Set down time");
-            sender.sendMessage(ChatColor.GRAY + "/dbd setrevivetime <seconds> - Set revive time");
-            sender.sendMessage(ChatColor.GRAY + "/dbd settimer <minutes> - Set game timer");
-            sender.sendMessage(ChatColor.GRAY + "/dbd setminplayers <count> - Set min players");
-            sender.sendMessage(ChatColor.GRAY + "/dbd setkillerfreezetime <seconds> - Set killer freeze time");
-            sender.sendMessage(ChatColor.GRAY + "/dbd setsurvivorhealth <hits> - Set survivor max health");
-            sender.sendMessage(ChatColor.GRAY + "/dbd sethitcooldown <milliseconds> - Set killer hit cooldown");
-            sender.sendMessage(ChatColor.GRAY + "/dbd setgentime <seconds> - Set generator repair time");
-            sender.sendMessage(ChatColor.GRAY + "/dbd setgensrequired <count> - Set generators needed");
-            sender.sendMessage(ChatColor.GRAY + "/dbd addgen - Add generator at your location");
-            sender.sendMessage(ChatColor.GRAY + "/dbd removegen - Remove generator at your location");
-            sender.sendMessage(ChatColor.GRAY + "/dbd cleargens - Clear all generators");
-            sender.sendMessage(ChatColor.GRAY + "/dbd start - Start game");
-            sender.sendMessage(ChatColor.GRAY + "/dbd stop - Stop game");
+            sender.sendMessage(Text.c("&e" + "=== Dead by Daylight Commands ==="));
+            sender.sendMessage(Text.c("&7" + "/dbd setspawn - Set spawn location"));
+            sender.sendMessage(Text.c("&7" + "/dbd setgamestart - Set game start location"));
+            sender.sendMessage(Text.c("&7" + "/dbd setexitportalpos1 - Set exit portal position 1"));
+            sender.sendMessage(Text.c("&7" + "/dbd setexitportalpos2 - Set exit portal position 2"));
+            sender.sendMessage(Text.c("&7" + "/dbd setarenacorner1 - Set arena corner 1 for medkit spawning"));
+            sender.sendMessage(Text.c("&7" + "/dbd setarenacorner2 - Set arena corner 2 for medkit spawning"));
+            sender.sendMessage(Text.c("&7" + "/dbd setdowntime <seconds> - Set down time"));
+            sender.sendMessage(Text.c("&7" + "/dbd setrevivetime <seconds> - Set revive time"));
+            sender.sendMessage(Text.c("&7" + "/dbd settimer <minutes> - Set game timer"));
+            sender.sendMessage(Text.c("&7" + "/dbd setminplayers <count> - Set min players"));
+            sender.sendMessage(Text.c("&7" + "/dbd setkillerfreezetime <seconds> - Set killer freeze time"));
+            sender.sendMessage(Text.c("&7" + "/dbd setsurvivorhealth <hits> - Set survivor max health"));
+            sender.sendMessage(Text.c("&7" + "/dbd sethitcooldown <milliseconds> - Set killer hit cooldown"));
+            sender.sendMessage(Text.c("&7" + "/dbd setgentime <seconds> - Set generator repair time"));
+            sender.sendMessage(Text.c("&7" + "/dbd setgensrequired <count> - Set generators needed"));
+            sender.sendMessage(Text.c("&7" + "/dbd addgen - Add generator at your location"));
+            sender.sendMessage(Text.c("&7" + "/dbd removegen - Remove generator at your location"));
+            sender.sendMessage(Text.c("&7" + "/dbd cleargens - Clear all generators"));
+            sender.sendMessage(Text.c("&7" + "/dbd start - Start game"));
+            sender.sendMessage(Text.c("&7" + "/dbd stop - Stop game"));
             return true;
         }
         String sub = args[0].toLowerCase();
         switch (sub) {
             case "setspawn":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 dbdManager.setSpawn((Player) sender);
                 return true;
             case "setgamestart":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 dbdManager.setGameStart((Player) sender);
                 return true;
             case "setexitportalpos1":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 dbdManager.setExitPortalPos1((Player) sender);
                 return true;
             case "setexitportalpos2":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 dbdManager.setExitPortalPos2((Player) sender);
                 return true;
             case "setarenacorner1":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 dbdManager.setArenaCorner1((Player) sender);
                 return true;
             case "setarenacorner2":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 dbdManager.setArenaCorner2((Player) sender);
                 return true;
             case "setdowntime":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /dbd setdowntime <seconds>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /dbd setdowntime <seconds>"));
                     return true;
                 }
                 try {
                     dbdManager.setDownTime(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "setrevivetime":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /dbd setrevivetime <seconds>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /dbd setrevivetime <seconds>"));
                     return true;
                 }
                 try {
                     dbdManager.setReviveTime(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "settimer":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /dbd settimer <minutes>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /dbd settimer <minutes>"));
                     return true;
                 }
                 try {
                     dbdManager.setGameTimer(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "setgentime":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /dbd setgentime <seconds>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /dbd setgentime <seconds>"));
                     return true;
                 }
                 try {
                     dbdManager.setGenRepairTime(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "setgensrequired":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /dbd setgensrequired <count>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /dbd setgensrequired <count>"));
                     return true;
                 }
                 try {
                     dbdManager.setGensRequired(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "setminplayers":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /dbd setminplayers <count>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /dbd setminplayers <count>"));
                     return true;
                 }
                 try {
                     dbdManager.setMinPlayers(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "setkillerfreezetime":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /dbd setkillerfreezetime <seconds>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /dbd setkillerfreezetime <seconds>"));
                     return true;
                 }
                 try {
                     dbdManager.setKillerFreezeTime(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "setsurvivorhealth":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /dbd setsurvivorhealth <hits>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /dbd setsurvivorhealth <hits>"));
                     return true;
                 }
                 try {
                     dbdManager.setSurvivorMaxHealth(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "sethitcooldown":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /dbd sethitcooldown <milliseconds>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /dbd sethitcooldown <milliseconds>"));
                     return true;
                 }
                 try {
                     dbdManager.setHitCooldown(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
             case "addgen":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 dbdManager.addGenerator((Player) sender);
                 return true;
             case "removegen":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 dbdManager.removeGenerator((Player) sender);
@@ -1147,7 +1146,7 @@ public class Event extends JavaPlugin implements Listener {
                 dbdManager.stop(sender);
                 return true;
             default:
-                sender.sendMessage(ChatColor.RED + "Unknown subcommand");
+                sender.sendMessage(Text.c("&c" + "Unknown subcommand"));
                 return true;
         }
     }
@@ -1243,11 +1242,7 @@ public class Event extends JavaPlugin implements Listener {
         }
 
         // Remove ALL potion effects
-        for (org.bukkit.potion.PotionEffectType effect : org.bukkit.potion.PotionEffectType.values()) {
-            if (effect != null && p.hasPotionEffect(effect)) {
-                p.removePotionEffect(effect);
-            }
-        }
+        p.clearActivePotionEffects();
 
         // Reset game mode
         p.setGameMode(org.bukkit.GameMode.SURVIVAL);
@@ -1276,31 +1271,31 @@ public class Event extends JavaPlugin implements Listener {
         }
 
         // Reset swimming pose
-        if (p.isSwimming()) {
-            p.setSwimming(false);
+        if (p.getPose() == org.bukkit.entity.Pose.SWIMMING) {
+            p.setPose(org.bukkit.entity.Pose.STANDING, false);
         }
     }
 
     private boolean handleTournamentCommand(CommandSender sender, String[] args) {
         if (!tournamentEnabled) {
-            sender.sendMessage(ChatColor.RED + "Tournament is disabled in config");
+            sender.sendMessage(Text.c("&c" + "Tournament is disabled in config"));
             return true;
         }
 
         if (args.length == 0) {
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&e&l=== Tournament Commands ==="));
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setspawn &7- &fSet the lobby spawn point"));
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setredspawn &7- &fSet red team spawn location"));
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setbluespawn &7- &fSet blue team spawn location"));
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setteamsize <size> &7- &fSet max team size (1-10)"));
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setduration <minutes> &7- &fSet match time limit in minutes"));
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setcountdown <seconds> &7- &fSet pre-match countdown"));
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setkit &7- &fSet your current inventory as the kit"));
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament clearkit &7- &fClear the current kit"));
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament showkit &7- &fDisplay the current kit"));
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament setteams <p1> <p2> ... &7- &fAssign players (1st half blue, 2nd half red)"));
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament start &7- &fStart the tournament match"));
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&6/tournament stop &7- &fStop the current match"));
+            sender.sendMessage(Text.c(("&e&l=== Tournament Commands ===")));
+            sender.sendMessage(Text.c(("&6/tournament setspawn &7- &fSet the lobby spawn point")));
+            sender.sendMessage(Text.c(("&6/tournament setredspawn &7- &fSet red team spawn location")));
+            sender.sendMessage(Text.c(("&6/tournament setbluespawn &7- &fSet blue team spawn location")));
+            sender.sendMessage(Text.c(("&6/tournament setteamsize <size> &7- &fSet max team size (1-10)")));
+            sender.sendMessage(Text.c(("&6/tournament setduration <minutes> &7- &fSet match time limit in minutes")));
+            sender.sendMessage(Text.c(("&6/tournament setcountdown <seconds> &7- &fSet pre-match countdown")));
+            sender.sendMessage(Text.c(("&6/tournament setkit &7- &fSet your current inventory as the kit")));
+            sender.sendMessage(Text.c(("&6/tournament clearkit &7- &fClear the current kit")));
+            sender.sendMessage(Text.c(("&6/tournament showkit &7- &fDisplay the current kit")));
+            sender.sendMessage(Text.c(("&6/tournament setteams <p1> <p2> ... &7- &fAssign players (1st half blue, 2nd half red)")));
+            sender.sendMessage(Text.c(("&6/tournament start &7- &fStart the tournament match")));
+            sender.sendMessage(Text.c(("&6/tournament stop &7- &fStop the current match")));
             return true;
         }
 
@@ -1308,7 +1303,7 @@ public class Event extends JavaPlugin implements Listener {
         switch (sub) {
             case "setspawn":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 tournamentManager.setSpawn((Player) sender);
@@ -1316,7 +1311,7 @@ public class Event extends JavaPlugin implements Listener {
 
             case "setredspawn":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 tournamentManager.setRedSpawn((Player) sender);
@@ -1324,7 +1319,7 @@ public class Event extends JavaPlugin implements Listener {
 
             case "setbluespawn":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 tournamentManager.setBlueSpawn((Player) sender);
@@ -1332,43 +1327,43 @@ public class Event extends JavaPlugin implements Listener {
 
             case "setteamsize":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /tournament setteamsize <size>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /tournament setteamsize <size>"));
                     return true;
                 }
                 try {
                     tournamentManager.setTeamSize(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
 
             case "setduration":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /tournament setduration <minutes>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /tournament setduration <minutes>"));
                     return true;
                 }
                 try {
                     tournamentManager.setMatchDuration(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
 
             case "setcountdown":
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /tournament setcountdown <seconds>");
+                    sender.sendMessage(Text.c("&c" + "Usage: /tournament setcountdown <seconds>"));
                     return true;
                 }
                 try {
                     tournamentManager.setCountdown(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.RED + "Invalid number");
+                    sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
                 return true;
 
             case "setkit":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "Only players");
+                    sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
                 tournamentManager.setKit((Player) sender);
@@ -1384,8 +1379,8 @@ public class Event extends JavaPlugin implements Listener {
 
             case "setteams":
                 if (args.length < 3) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /tournament setteams <player1> <player2> <player3> <player4>");
-                    sender.sendMessage(ChatColor.GRAY + "First half goes to Blue Team, second half goes to Red Team");
+                    sender.sendMessage(Text.c("&c" + "Usage: /tournament setteams <player1> <player2> <player3> <player4>"));
+                    sender.sendMessage(Text.c("&7" + "First half goes to Blue Team, second half goes to Red Team"));
                     return true;
                 }
                 // Pass all args except the first one (setteams) to the manager
@@ -1403,7 +1398,7 @@ public class Event extends JavaPlugin implements Listener {
                 return true;
 
             default:
-                sender.sendMessage(ChatColor.RED + "Unknown subcommand. Use /tournament for help");
+                sender.sendMessage(Text.c("&c" + "Unknown subcommand. Use /tournament for help"));
                 return true;
         }
     }

@@ -1,10 +1,11 @@
 name: Event
 version: '1.0'
 main: net.mchangout.event.Event
-api-version: '1.21'
-authors: [ Levaii ]
+api-version: '26.3'
+authors: [ "Levaii (Discord: levqii)" ]
 description: Core plugin!
 website: mchangout.net
+depend: [core]
 softdepend: [PlaceholderAPI]
 
 commands:

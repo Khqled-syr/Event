@@ -1,6 +1,6 @@
 package net.mchangout.event;
 
-import net.mchangout.core.utils.CC;
+import me.khqled.core.utils.CC;
 import org.bukkit.*;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -182,66 +182,66 @@ public class TournamentManager {
         if (redScoreboardTeam == null) {
             redScoreboardTeam = mainBoard.registerNewTeam("tourney_red");
         }
-        redScoreboardTeam.setPrefix(CC.s("&c&lR &c"));
-        redScoreboardTeam.setColor(ChatColor.RED);
+        redScoreboardTeam.prefix(Text.c(CC.s("&c&lR &c")));
+        redScoreboardTeam.color(net.kyori.adventure.text.format.NamedTextColor.RED);
 
         blueScoreboardTeam = mainBoard.getTeam("tourney_blue");
         if (blueScoreboardTeam == null) {
             blueScoreboardTeam = mainBoard.registerNewTeam("tourney_blue");
         }
-        blueScoreboardTeam.setPrefix(CC.s("&9&lB &9"));
-        blueScoreboardTeam.setColor(ChatColor.BLUE);
+        blueScoreboardTeam.prefix(Text.c(CC.s("&9&lB &9")));
+        blueScoreboardTeam.color(net.kyori.adventure.text.format.NamedTextColor.BLUE);
     }
 
     public void setSpawn(Player player) {
         spawn = player.getLocation();
         saveLocation("spawn", spawn);
-        player.sendMessage(CC.s("&aSpawn set"));
+        player.sendMessage(Text.c(CC.s("&aSpawn set")));
     }
 
     public void setRedSpawn(Player player) {
         redTeamSpawn = player.getLocation();
         saveLocation("red-spawn", redTeamSpawn);
-        player.sendMessage(CC.s("&cRed team spawn set"));
+        player.sendMessage(Text.c(CC.s("&cRed team spawn set")));
     }
 
     public void setBlueSpawn(Player player) {
         blueTeamSpawn = player.getLocation();
         saveLocation("blue-spawn", blueTeamSpawn);
-        player.sendMessage(CC.s("&9Blue team spawn set"));
+        player.sendMessage(Text.c(CC.s("&9Blue team spawn set")));
     }
 
     public void setTeamSize(CommandSender sender, int size) {
         if (size < 1 || size > 10) {
-            sender.sendMessage(CC.s("&cTeam size must be between 1 and 10"));
+            sender.sendMessage(Text.c(CC.s("&cTeam size must be between 1 and 10")));
             return;
         }
         teamSize = size;
         tournamentConfig.set("team-size", size);
         saveTournamentConfig();
-        sender.sendMessage(CC.s("&aTeam size set to &e" + size));
+        sender.sendMessage(Text.c(CC.s("&aTeam size set to &e" + size)));
     }
 
     public void setMatchDuration(CommandSender sender, int minutes) {
         if (minutes < 1 || minutes > 60) {
-            sender.sendMessage(CC.s("&cMatch duration must be between 1 and 60 minutes"));
+            sender.sendMessage(Text.c(CC.s("&cMatch duration must be between 1 and 60 minutes")));
             return;
         }
         matchDuration = minutes * 60; // Convert minutes to seconds
         tournamentConfig.set("match-duration", matchDuration);
         saveTournamentConfig();
-        sender.sendMessage(CC.s("&aMatch duration set to &e" + minutes + " &aminutes"));
+        sender.sendMessage(Text.c(CC.s("&aMatch duration set to &e" + minutes + " &aminutes")));
     }
 
     public void setCountdown(CommandSender sender, int seconds) {
         if (seconds < 3 || seconds > 30) {
-            sender.sendMessage(CC.s("&cCountdown must be between 3 and 30 seconds"));
+            sender.sendMessage(Text.c(CC.s("&cCountdown must be between 3 and 30 seconds")));
             return;
         }
         countdownTime = seconds;
         tournamentConfig.set("countdown", seconds);
         saveTournamentConfig();
-        sender.sendMessage(CC.s("&aCountdown set to &e" + seconds + " &aseconds"));
+        sender.sendMessage(Text.c(CC.s("&aCountdown set to &e" + seconds + " &aseconds")));
     }
 
     public void setKit(Player player) {
@@ -258,7 +258,7 @@ public class TournamentManager {
         }
 
         if (allItems.isEmpty()) {
-            player.sendMessage(CC.s("&cYour inventory is empty"));
+            player.sendMessage(Text.c(CC.s("&cYour inventory is empty")));
             return;
         }
 
@@ -268,46 +268,46 @@ public class TournamentManager {
         tournamentConfig.set("kit", kit);
         saveTournamentConfig();
 
-        player.sendMessage(CC.s("&aKit set with &e" + kit.size() + " &aitems from your inventory"));
+        player.sendMessage(Text.c(CC.s("&aKit set with &e" + kit.size() + " &aitems from your inventory")));
     }
 
     public void clearKit(CommandSender sender) {
         kit.clear();
         tournamentConfig.set("kit", null);
         saveTournamentConfig();
-        sender.sendMessage(CC.s("&aKit cleared"));
+        sender.sendMessage(Text.c(CC.s("&aKit cleared")));
     }
 
     public void showKit(CommandSender sender) {
         if (kit.isEmpty()) {
-            sender.sendMessage(CC.s("&cKit is empty"));
+            sender.sendMessage(Text.c(CC.s("&cKit is empty")));
             return;
         }
-        sender.sendMessage(CC.s("&6Tournament Kit:"));
+        sender.sendMessage(Text.c(CC.s("&6Tournament Kit:")));
         for (int i = 0; i < kit.size(); i++) {
             ItemStack item = kit.get(i);
-            sender.sendMessage(CC.s("&7" + (i + 1) + ". &e" + item.getType().name() + " &7x" + item.getAmount()));
+            sender.sendMessage(Text.c(CC.s("&7" + (i + 1) + ". &e" + item.getType().name() + " &7x" + item.getAmount())));
         }
     }
 
     public void setTeams(CommandSender sender, String[] args) {
         if (state != GameState.LOBBY) {
-            sender.sendMessage(CC.s("&cCannot set teams during an active match"));
+            sender.sendMessage(Text.c(CC.s("&cCannot set teams during an active match")));
             return;
         }
 
         // Parse command: /tournament setteams <name1> <name2> <name3> <name4>
         // First half goes to blue team, second half goes to red team
         if (args.length < 2) {
-            sender.sendMessage(CC.s("&cUsage: /tournament setteams <player1> <player2> ... <playerN>"));
-            sender.sendMessage(CC.s("&7Example: /tournament setteams Steve Alex Notch Herobrine"));
-            sender.sendMessage(CC.s("&7First half of players -> &9Blue Team&7, Second half -> &cRed Team"));
+            sender.sendMessage(Text.c(CC.s("&cUsage: /tournament setteams <player1> <player2> ... <playerN>")));
+            sender.sendMessage(Text.c(CC.s("&7Example: /tournament setteams Steve Alex Notch Herobrine")));
+            sender.sendMessage(Text.c(CC.s("&7First half of players -> &9Blue Team&7, Second half -> &cRed Team")));
             return;
         }
 
         if (args.length % 2 != 0) {
-            sender.sendMessage(CC.s("&cYou must provide an even number of players"));
-            sender.sendMessage(CC.s("&7Example: 2 players (1 blue, 1 red) or 4 players (2 blue, 2 red)"));
+            sender.sendMessage(Text.c(CC.s("&cYou must provide an even number of players")));
+            sender.sendMessage(Text.c(CC.s("&7Example: 2 players (1 blue, 1 red) or 4 players (2 blue, 2 red)")));
             return;
         }
 
@@ -324,10 +324,10 @@ public class TournamentManager {
             if (player != null) {
                 blueTeam.add(player.getUniqueId());
                 blueScoreboardTeam.addEntry(player.getName());
-                player.sendMessage(CC.s("&aYou have been added to the &9Blue Team"));
+                player.sendMessage(Text.c(CC.s("&aYou have been added to the &9Blue Team")));
                 blueAdded++;
             } else {
-                sender.sendMessage(CC.s("&cPlayer not found: " + args[i]));
+                sender.sendMessage(Text.c(CC.s("&cPlayer not found: " + args[i])));
             }
         }
 
@@ -337,17 +337,17 @@ public class TournamentManager {
             if (player != null) {
                 redTeam.add(player.getUniqueId());
                 redScoreboardTeam.addEntry(player.getName());
-                player.sendMessage(CC.s("&aYou have been added to the &cRed Team"));
+                player.sendMessage(Text.c(CC.s("&aYou have been added to the &cRed Team")));
                 redAdded++;
             } else {
-                sender.sendMessage(CC.s("&cPlayer not found: " + args[i]));
+                sender.sendMessage(Text.c(CC.s("&cPlayer not found: " + args[i])));
             }
         }
 
         // Save teams to config
         saveTeams();
 
-        sender.sendMessage(CC.s("&aTeams set: &9Blue Team (&e" + blueAdded + "&9) &7| &cRed Team (&e" + redAdded + "&c)"));
+        sender.sendMessage(Text.c(CC.s("&aTeams set: &9Blue Team (&e" + blueAdded + "&9) &7| &cRed Team (&e" + redAdded + "&c)")));
     }
 
     private void clearAllTeams() {
@@ -370,23 +370,23 @@ public class TournamentManager {
 
     public void start(CommandSender sender) {
         if (state != GameState.LOBBY) {
-            sender.sendMessage(CC.s("&cMatch already running"));
+            sender.sendMessage(Text.c(CC.s("&cMatch already running")));
             return;
         }
 
         if (redTeamSpawn == null || blueTeamSpawn == null) {
-            sender.sendMessage(CC.s("&cSet team spawns first"));
+            sender.sendMessage(Text.c(CC.s("&cSet team spawns first")));
             return;
         }
 
 
         if (redTeam.isEmpty() || blueTeam.isEmpty()) {
-            sender.sendMessage(CC.s("&cBoth teams must have at least 1 player"));
+            sender.sendMessage(Text.c(CC.s("&cBoth teams must have at least 1 player")));
             return;
         }
 
         if (kit.isEmpty()) {
-            sender.sendMessage(CC.s("&cSet a kit first with /tournament setkit"));
+            sender.sendMessage(Text.c(CC.s("&cSet a kit first with /tournament setkit")));
             return;
         }
 
@@ -410,12 +410,12 @@ public class TournamentManager {
 
         // If any players are offline, show error and return
         if (!offlineRedPlayers.isEmpty() || !offlineBluePlayers.isEmpty()) {
-            sender.sendMessage(CC.s("&cCannot start match - some players are offline:"));
+            sender.sendMessage(Text.c(CC.s("&cCannot start match - some players are offline:")));
             if (!offlineRedPlayers.isEmpty()) {
-                sender.sendMessage(CC.s("&cRed Team: &7" + String.join(", ", offlineRedPlayers)));
+                sender.sendMessage(Text.c(CC.s("&cRed Team: &7" + String.join(", ", offlineRedPlayers))));
             }
             if (!offlineBluePlayers.isEmpty()) {
-                sender.sendMessage(CC.s("&9Blue Team: &7" + String.join(", ", offlineBluePlayers)));
+                sender.sendMessage(Text.c(CC.s("&9Blue Team: &7" + String.join(", ", offlineBluePlayers))));
             }
             return;
         }
@@ -435,10 +435,10 @@ public class TournamentManager {
         currentCountdown = countdownTime;
         countdownPaused = false;
 
-        Bukkit.broadcastMessage(CC.s(""));
-        Bukkit.broadcastMessage(CC.s("&6Tournament Match Starting"));
-        Bukkit.broadcastMessage(CC.s("&cRed Team &7vs &9Blue Team"));
-        Bukkit.broadcastMessage(CC.s(""));
+        Bukkit.broadcast(Text.c(CC.s("")));
+        Bukkit.broadcast(Text.c(CC.s("&6Tournament Match Starting")));
+        Bukkit.broadcast(Text.c(CC.s("&cRed Team &7vs &9Blue Team")));
+        Bukkit.broadcast(Text.c(CC.s("")));
 
         // Teleport and prepare players immediately during countdown
         for (UUID uuid : new HashSet<>(redTeam)) {
@@ -477,7 +477,7 @@ public class TournamentManager {
                 for (UUID uuid : redTeam) {
                     Player p = Bukkit.getPlayer(uuid);
                     if (p != null && p.isOnline()) {
-                        p.sendTitle(title, subtitle, 5, 20, 5);
+                        p.showTitle(Text.title(title, subtitle, 5, 20, 5));
                         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.0f);
                     }
                 }
@@ -485,12 +485,12 @@ public class TournamentManager {
                 for (UUID uuid : blueTeam) {
                     Player p = Bukkit.getPlayer(uuid);
                     if (p != null && p.isOnline()) {
-                        p.sendTitle(title, subtitle, 5, 20, 5);
+                        p.showTitle(Text.title(title, subtitle, 5, 20, 5));
                         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.0f);
                     }
                 }
 
-                Bukkit.broadcastMessage(CC.s("&eMatch starting in &c" + countdown[0] + " &eseconds"));
+                Bukkit.broadcast(Text.c(CC.s("&eMatch starting in &c" + countdown[0] + " &eseconds")));
                 countdown[0]--;
             }
         }.runTaskTimer(plugin, 0L, 20L);
@@ -552,10 +552,10 @@ public class TournamentManager {
         winnerTeam = "";
         loserTeam = "";
 
-        Bukkit.broadcastMessage(CC.s(""));
-        Bukkit.broadcastMessage(CC.s("&aMatch Started!"));
-        Bukkit.broadcastMessage(CC.s("&7Fight!"));
-        Bukkit.broadcastMessage(CC.s(""));
+        Bukkit.broadcast(Text.c(CC.s("")));
+        Bukkit.broadcast(Text.c(CC.s("&aMatch Started!")));
+        Bukkit.broadcast(Text.c(CC.s("&7Fight!")));
+        Bukkit.broadcast(Text.c(CC.s("")));
 
         // Unfreeze red team and switch to survival (remove offline players)
         for (UUID uuid : new HashSet<>(redTeam)) {
@@ -596,7 +596,7 @@ public class TournamentManager {
 
         String title = CC.s("&aFIGHT!");
         String subtitle = CC.s("&7Defeat the enemy team");
-        player.sendTitle(title, subtitle, 10, 40, 10);
+        player.showTitle(Text.title(title, subtitle, 10, 40, 10));
     }
 
     private void makeSpectator(Player player) {
@@ -609,7 +609,7 @@ public class TournamentManager {
         }
 
 
-        player.sendMessage(CC.s("&7You are now spectating"));
+        player.sendMessage(Text.c(CC.s("&7You are now spectating")));
     }
 
     private void startGameLoop() {
@@ -653,13 +653,13 @@ public class TournamentManager {
             redTeam.remove(uuid);
             spectators.add(uuid);
 
-            Bukkit.broadcastMessage(CC.s("&c" + player.getName() + " &7was eliminated!"));
-            Bukkit.broadcastMessage(CC.s("&cRed Team: &e" + redTeam.size() + " &7remaining"));
+            Bukkit.broadcast(Text.c(CC.s("&c" + player.getName() + " &7was eliminated!")));
+            Bukkit.broadcast(Text.c(CC.s("&cRed Team: &e" + redTeam.size() + " &7remaining")));
 
-            player.sendMessage(CC.s(""));
-            player.sendMessage(CC.s("&cYou have been eliminated!"));
-            player.sendMessage(CC.s("&7You are now spectating"));
-            player.sendMessage(CC.s(""));
+            player.sendMessage(Text.c(CC.s("")));
+            player.sendMessage(Text.c(CC.s("&cYou have been eliminated!")));
+            player.sendMessage(Text.c(CC.s("&7You are now spectating")));
+            player.sendMessage(Text.c(CC.s("")));
 
             if (redTeam.isEmpty()) {
                 endMatch("blue");
@@ -668,13 +668,13 @@ public class TournamentManager {
             blueTeam.remove(uuid);
             spectators.add(uuid);
 
-            Bukkit.broadcastMessage(CC.s("&9" + player.getName() + " &7was eliminated!"));
-            Bukkit.broadcastMessage(CC.s("&9Blue Team: &e" + blueTeam.size() + " &7remaining"));
+            Bukkit.broadcast(Text.c(CC.s("&9" + player.getName() + " &7was eliminated!")));
+            Bukkit.broadcast(Text.c(CC.s("&9Blue Team: &e" + blueTeam.size() + " &7remaining")));
 
-            player.sendMessage(CC.s(""));
-            player.sendMessage(CC.s("&cYou have been eliminated!"));
-            player.sendMessage(CC.s("&7You are now spectating"));
-            player.sendMessage(CC.s(""));
+            player.sendMessage(Text.c(CC.s("")));
+            player.sendMessage(Text.c(CC.s("&cYou have been eliminated!")));
+            player.sendMessage(Text.c(CC.s("&7You are now spectating")));
+            player.sendMessage(Text.c(CC.s("")));
 
             if (blueTeam.isEmpty()) {
                 endMatch("red");
@@ -691,22 +691,22 @@ public class TournamentManager {
                 // Pause the countdown
                 countdownPaused = true;
 
-                Bukkit.broadcastMessage(CC.s(""));
-                Bukkit.broadcastMessage(CC.s("&c" + player.getName() + " &7left during countdown"));
-                Bukkit.broadcastMessage(CC.s("&eCountdown paused - waiting for player to rejoin..."));
-                Bukkit.broadcastMessage(CC.s(""));
+                Bukkit.broadcast(Text.c(CC.s("")));
+                Bukkit.broadcast(Text.c(CC.s("&c" + player.getName() + " &7left during countdown")));
+                Bukkit.broadcast(Text.c(CC.s("&eCountdown paused - waiting for player to rejoin...")));
+                Bukkit.broadcast(Text.c(CC.s("")));
 
                 // Send pause message to all players in match
                 for (UUID teamUuid : redTeam) {
                     Player p = Bukkit.getPlayer(teamUuid);
                     if (p != null && p.isOnline()) {
-                        p.sendTitle(CC.s("&c⏸ PAUSED"), CC.s("&7Waiting for player to rejoin"), 10, 100, 10);
+                        p.showTitle(Text.title(CC.s("&c⏸ PAUSED"), CC.s("&7Waiting for player to rejoin"), 10, 100, 10));
                     }
                 }
                 for (UUID teamUuid : blueTeam) {
                     Player p = Bukkit.getPlayer(teamUuid);
                     if (p != null && p.isOnline()) {
-                        p.sendTitle(CC.s("&c⏸ PAUSED"), CC.s("&7Waiting for player to rejoin"), 10, 100, 10);
+                        p.showTitle(Text.title(CC.s("&c⏸ PAUSED"), CC.s("&7Waiting for player to rejoin"), 10, 100, 10));
                     }
                 }
             }
@@ -723,11 +723,11 @@ public class TournamentManager {
             int totalPlayers = redTeamBackup.size() + blueTeamBackup.size();
             if (totalPlayers == 2) {
                 // 1v1 - other team wins
-                Bukkit.broadcastMessage(CC.s("&c" + player.getName() + " &7left the match!"));
+                Bukkit.broadcast(Text.c(CC.s("&c" + player.getName() + " &7left the match!")));
                 endMatch("blue");
             } else {
                 // More than 1v1 - eliminate the player
-                Bukkit.broadcastMessage(CC.s("&c" + player.getName() + " &7left the match and was eliminated!"));
+                Bukkit.broadcast(Text.c(CC.s("&c" + player.getName() + " &7left the match and was eliminated!")));
 
                 if (redTeam.isEmpty()) {
                     endMatch("blue");
@@ -740,11 +740,11 @@ public class TournamentManager {
             int totalPlayers = redTeamBackup.size() + blueTeamBackup.size();
             if (totalPlayers == 2) {
                 // 1v1 - other team wins
-                Bukkit.broadcastMessage(CC.s("&9" + player.getName() + " &7left the match!"));
+                Bukkit.broadcast(Text.c(CC.s("&9" + player.getName() + " &7left the match!")));
                 endMatch("red");
             } else {
                 // More than 1v1 - eliminate the player
-                Bukkit.broadcastMessage(CC.s("&9" + player.getName() + " &7left the match and was eliminated!"));
+                Bukkit.broadcast(Text.c(CC.s("&9" + player.getName() + " &7left the match and was eliminated!")));
 
                 if (blueTeam.isEmpty()) {
                     endMatch("red");
@@ -759,10 +759,10 @@ public class TournamentManager {
         // Handle rejoin during countdown
         if (state == GameState.COUNTDOWN && countdownPaused) {
             if (redTeam.contains(uuid) || blueTeam.contains(uuid)) {
-                Bukkit.broadcastMessage(CC.s(""));
-                Bukkit.broadcastMessage(CC.s("&a" + player.getName() + " &7rejoined!"));
-                Bukkit.broadcastMessage(CC.s("&eRestarting countdown from the beginning..."));
-                Bukkit.broadcastMessage(CC.s(""));
+                Bukkit.broadcast(Text.c(CC.s("")));
+                Bukkit.broadcast(Text.c(CC.s("&a" + player.getName() + " &7rejoined!")));
+                Bukkit.broadcast(Text.c(CC.s("&eRestarting countdown from the beginning...")));
+                Bukkit.broadcast(Text.c(CC.s("")));
 
                 // Cancel current countdown
                 if (countdownTask != null) {
@@ -790,8 +790,8 @@ public class TournamentManager {
             public void run() {
                 if (player.isOnline()) {
                     makeSpectator(player);
-                    player.sendMessage(CC.s("&cThe match has already started"));
-                    player.sendMessage(CC.s("&7You have been placed in spectator mode"));
+                    player.sendMessage(Text.c(CC.s("&cThe match has already started")));
+                    player.sendMessage(Text.c(CC.s("&7You have been placed in spectator mode")));
                 }
             }
         }.runTaskLater(plugin, 5L);
@@ -805,25 +805,25 @@ public class TournamentManager {
             gameTask = null;
         }
 
-        Bukkit.broadcastMessage(CC.s(""));
-        Bukkit.broadcastMessage(CC.s("&6&lMatch Ended!"));
-        Bukkit.broadcastMessage(CC.s(""));
+        Bukkit.broadcast(Text.c(CC.s("")));
+        Bukkit.broadcast(Text.c(CC.s("&6&lMatch Ended!")));
+        Bukkit.broadcast(Text.c(CC.s("")));
 
         if (winner.equals("draw")) {
             winnerTeam = "Draw";
             loserTeam = "Draw";
-            Bukkit.broadcastMessage(CC.s("&eResult: &7Draw - Time expired"));
+            Bukkit.broadcast(Text.c(CC.s("&eResult: &7Draw - Time expired")));
         } else if (winner.equals("red")) {
             winnerTeam = "Red";
             loserTeam = "Blue";
-            Bukkit.broadcastMessage(CC.s("&cRed Team &aWins!"));
+            Bukkit.broadcast(Text.c(CC.s("&cRed Team &aWins!")));
         } else if (winner.equals("blue")) {
             winnerTeam = "Blue";
             loserTeam = "Red";
-            Bukkit.broadcastMessage(CC.s("&9Blue Team &aWins!"));
+            Bukkit.broadcast(Text.c(CC.s("&9Blue Team &aWins!")));
         }
 
-        Bukkit.broadcastMessage(CC.s(""));
+        Bukkit.broadcast(Text.c(CC.s("")));
 
         // Reset players after 5 seconds
         new BukkitRunnable() {
@@ -836,13 +836,13 @@ public class TournamentManager {
 
     public void stop(CommandSender sender) {
         if (state == GameState.LOBBY) {
-            sender.sendMessage(CC.s("&cNo match running"));
+            sender.sendMessage(Text.c(CC.s("&cNo match running")));
             return;
         }
 
-        Bukkit.broadcastMessage(CC.s("&cMatch stopped by admin"));
+        Bukkit.broadcast(Text.c(CC.s("&cMatch stopped by admin")));
         resetMatch();
-        sender.sendMessage(CC.s("&aMatch stopped"));
+        sender.sendMessage(Text.c(CC.s("&aMatch stopped")));
     }
 
     private void resetMatch() {

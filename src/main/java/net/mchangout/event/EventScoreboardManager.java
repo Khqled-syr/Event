@@ -1,9 +1,9 @@
 package net.mchangout.event;
 
+import me.khqled.core.utils.CC;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import me.clip.placeholderapi.PlaceholderAPI;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
@@ -94,7 +94,7 @@ public class EventScoreboardManager {
         }
 
         // Process title
-        title = ChatColor.translateAlternateColorCodes('&', title);
+        // Colour codes in the title are parsed by Text.c() when it is applied below.
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             title = PlaceholderAPI.setPlaceholders(player, title);
         }
@@ -105,9 +105,9 @@ public class EventScoreboardManager {
         // Get or create sidebar objective (clean up duplicates if found)
         Objective objective = scoreboard.getObjective("event_sidebar");
         if (objective == null) {
-            objective = scoreboard.registerNewObjective("event_sidebar", Criteria.DUMMY, title);
+            objective = scoreboard.registerNewObjective("event_sidebar", Criteria.DUMMY, Text.c(title));
         } else {
-            objective.setDisplayName(title);
+            objective.displayName(Text.c(title));
         }
         objective.setDisplaySlot(DisplaySlot.SIDEBAR);
 
@@ -118,7 +118,7 @@ public class EventScoreboardManager {
             String originalLine = line;
 
             // Translate color codes
-            line = ChatColor.translateAlternateColorCodes('&', line);
+            line = CC.s(line);
 
             // Apply PlaceholderAPI
             if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {

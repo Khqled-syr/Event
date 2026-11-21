@@ -144,7 +144,7 @@ public class DBDManager {
         for (Player p : Bukkit.getOnlinePlayers()) {
             Scoreboard scoreboard = manager.getNewScoreboard();
 
-            org.bukkit.scoreboard.Objective healthObj = scoreboard.registerNewObjective("dbd_health", "dummy", net.kyori.adventure.text.Component.text("❤").color(net.kyori.adventure.text.format.NamedTextColor.RED));
+            org.bukkit.scoreboard.Objective healthObj = scoreboard.registerNewObjective("dbd_health", org.bukkit.scoreboard.Criteria.DUMMY, net.kyori.adventure.text.Component.text("❤").color(net.kyori.adventure.text.format.NamedTextColor.RED));
             healthObj.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME);
 
             // Only show HP for survivors that were recently hit
@@ -236,76 +236,76 @@ public class DBDManager {
     public void setSpawn(Player p) {
         spawn = p.getLocation();
         saveLocation("deadbydaylight.spawn", spawn);
-        p.sendMessage(ChatColor.GREEN + "DBD spawn set");
+        p.sendMessage(Text.c("&a" + "DBD spawn set"));
     }
 
     public void setGameStart(Player p) {
         gameStart = p.getLocation();
         saveLocation("deadbydaylight.gamestart", gameStart);
-        p.sendMessage(ChatColor.GREEN + "DBD game start location set");
+        p.sendMessage(Text.c("&a" + "DBD game start location set"));
     }
 
     public void setDownTime(CommandSender sender, int seconds) {
         downTime = seconds;
         plugin.getConfig().set("deadbydaylight.down-time", seconds);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Down time set to " + seconds + " seconds");
+        sender.sendMessage(Text.c("&a" + "Down time set to " + seconds + " seconds"));
     }
 
     public void setReviveTime(CommandSender sender, int seconds) {
         reviveTime = seconds;
         plugin.getConfig().set("deadbydaylight.revive-time", seconds);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Revive time set to " + seconds + " seconds");
+        sender.sendMessage(Text.c("&a" + "Revive time set to " + seconds + " seconds"));
     }
 
     public void setGameTimer(CommandSender sender, int minutes) {
         gameTimeMinutes = minutes;
         plugin.getConfig().set("deadbydaylight.game-timer-minutes", minutes);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Game timer set to " + minutes + " minutes");
+        sender.sendMessage(Text.c("&a" + "Game timer set to " + minutes + " minutes"));
     }
 
     public void setGenRepairTime(CommandSender sender, int seconds) {
         genRepairTime = seconds;
         plugin.getConfig().set("deadbydaylight.generator-repair-time", seconds);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Generator repair time set to " + seconds + " seconds");
+        sender.sendMessage(Text.c("&a" + "Generator repair time set to " + seconds + " seconds"));
     }
 
     public void setGensRequired(CommandSender sender, int count) {
         gensRequired = count;
         plugin.getConfig().set("deadbydaylight.generators-required", count);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Generators required set to " + count);
+        sender.sendMessage(Text.c("&a" + "Generators required set to " + count));
     }
 
     public void setMinPlayers(CommandSender sender, int count) {
         minPlayers = count;
         plugin.getConfig().set("deadbydaylight.min-players", count);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Minimum players set to " + count);
+        sender.sendMessage(Text.c("&a" + "Minimum players set to " + count));
     }
 
     public void setKillerFreezeTime(CommandSender sender, int seconds) {
         killerFreezeTime = seconds;
         plugin.getConfig().set("deadbydaylight.killer-freeze-time", seconds);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Killer freeze time set to " + seconds + " seconds");
+        sender.sendMessage(Text.c("&a" + "Killer freeze time set to " + seconds + " seconds"));
     }
 
     public void setSurvivorMaxHealth(CommandSender sender, int health) {
         survivorMaxHealth = health;
         plugin.getConfig().set("deadbydaylight.survivor-max-health", health);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Survivor max health set to " + health + " hits");
+        sender.sendMessage(Text.c("&a" + "Survivor max health set to " + health + " hits"));
     }
 
     public void setHitCooldown(CommandSender sender, int milliseconds) {
         hitCooldownMs = milliseconds;
         plugin.getConfig().set("deadbydaylight.hit-cooldown-ms", milliseconds);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "Killer hit cooldown set to " + milliseconds + " ms (" + (milliseconds / 1000.0) + " seconds)");
+        sender.sendMessage(Text.c("&a" + "Killer hit cooldown set to " + milliseconds + " ms (" + (milliseconds / 1000.0) + " seconds)"));
     }
 
     public void setExitPortalPos1(Player p) {
@@ -314,11 +314,11 @@ public class DBDManager {
         if (exitPortalHologram != null && !exitPortalHologram.isDead()) {
             exitPortalHologram.remove();
         }
-        p.sendMessage(ChatColor.GREEN + "Exit portal position 1 set");
+        p.sendMessage(Text.c("&a" + "Exit portal position 1 set"));
         if (exitPortalPos2 != null) {
-            p.sendMessage(ChatColor.GRAY + "Portal area: " + getPortalVolume() + " blocks");
+            p.sendMessage(Text.c("&7" + "Portal area: " + getPortalVolume() + " blocks"));
         } else {
-            p.sendMessage(ChatColor.GRAY + "Now set position 2 with /dbd setexitportalpos2");
+            p.sendMessage(Text.c("&7" + "Now set position 2 with /dbd setexitportalpos2"));
         }
     }
 
@@ -328,35 +328,35 @@ public class DBDManager {
         if (exitPortalHologram != null && !exitPortalHologram.isDead()) {
             exitPortalHologram.remove();
         }
-        p.sendMessage(ChatColor.GREEN + "Exit portal position 2 set");
+        p.sendMessage(Text.c("&a" + "Exit portal position 2 set"));
         if (exitPortalPos1 != null) {
-            p.sendMessage(ChatColor.GRAY + "Portal area: " + getPortalVolume() + " blocks");
-            p.sendMessage(ChatColor.GRAY + "Portal will appear when all generators are repaired");
+            p.sendMessage(Text.c("&7" + "Portal area: " + getPortalVolume() + " blocks"));
+            p.sendMessage(Text.c("&7" + "Portal will appear when all generators are repaired"));
         } else {
-            p.sendMessage(ChatColor.GRAY + "Now set position 1 with /dbd setexitportalpos1");
+            p.sendMessage(Text.c("&7" + "Now set position 1 with /dbd setexitportalpos1"));
         }
     }
 
     public void setArenaCorner1(Player p) {
         arenaCorner1 = p.getLocation();
         saveLocation("deadbydaylight.arena.corner1", arenaCorner1);
-        p.sendMessage(ChatColor.GREEN + "Arena corner 1 set");
+        p.sendMessage(Text.c("&a" + "Arena corner 1 set"));
         if (arenaCorner2 != null) {
-            p.sendMessage(ChatColor.GRAY + "Arena volume: " + getArenaVolume() + " blocks");
+            p.sendMessage(Text.c("&7" + "Arena volume: " + getArenaVolume() + " blocks"));
         } else {
-            p.sendMessage(ChatColor.GRAY + "Now set corner 2 with /dbd setarenacorner2");
+            p.sendMessage(Text.c("&7" + "Now set corner 2 with /dbd setarenacorner2"));
         }
     }
 
     public void setArenaCorner2(Player p) {
         arenaCorner2 = p.getLocation();
         saveLocation("deadbydaylight.arena.corner2", arenaCorner2);
-        p.sendMessage(ChatColor.GREEN + "Arena corner 2 set");
+        p.sendMessage(Text.c("&a" + "Arena corner 2 set"));
         if (arenaCorner1 != null) {
-            p.sendMessage(ChatColor.GRAY + "Arena volume: " + getArenaVolume() + " blocks");
-            p.sendMessage(ChatColor.GRAY + "Medkits will spawn randomly in this area");
+            p.sendMessage(Text.c("&7" + "Arena volume: " + getArenaVolume() + " blocks"));
+            p.sendMessage(Text.c("&7" + "Medkits will spawn randomly in this area"));
         } else {
-            p.sendMessage(ChatColor.GRAY + "Now set corner 1 with /dbd setarenacorner1");
+            p.sendMessage(Text.c("&7" + "Now set corner 1 with /dbd setarenacorner1"));
         }
     }
 
@@ -379,7 +379,7 @@ public class DBDManager {
     public void addGenerator(Player p) {
         Location loc = p.getLocation().getBlock().getLocation();
         if (generators.containsKey(loc)) {
-            p.sendMessage(ChatColor.RED + "Generator already exists here");
+            p.sendMessage(Text.c("&c" + "Generator already exists here"));
             return;
         }
         generators.put(loc, new GeneratorState());
@@ -388,13 +388,13 @@ public class DBDManager {
             loc.getBlockX() + "." + loc.getBlockY() + "." + loc.getBlockZ(), true);
         plugin.saveConfig();
         createGeneratorHologram(loc);
-        p.sendMessage(ChatColor.GREEN + "Generator added! Total: " + generators.size());
+        p.sendMessage(Text.c("&a" + "Generator added! Total: " + generators.size()));
     }
 
     public void removeGenerator(Player p) {
         Location loc = p.getLocation().getBlock().getLocation();
         if (!generators.containsKey(loc)) {
-            p.sendMessage(ChatColor.RED + "No generator here");
+            p.sendMessage(Text.c("&c" + "No generator here"));
             return;
         }
         generators.remove(loc);
@@ -403,7 +403,7 @@ public class DBDManager {
         plugin.getConfig().set("deadbydaylight.generators." + loc.getWorld().getName() + "." +
             loc.getBlockX() + "." + loc.getBlockY() + "." + loc.getBlockZ(), null);
         plugin.saveConfig();
-        p.sendMessage(ChatColor.GREEN + "Generator removed! Total: " + generators.size());
+        p.sendMessage(Text.c("&a" + "Generator removed! Total: " + generators.size()));
     }
 
     public void clearGenerators(CommandSender sender) {
@@ -414,7 +414,7 @@ public class DBDManager {
         generators.clear();
         plugin.getConfig().set("deadbydaylight.generators", null);
         plugin.saveConfig();
-        sender.sendMessage(ChatColor.GREEN + "All generators cleared");
+        sender.sendMessage(Text.c("&a" + "All generators cleared"));
     }
 
     private void loadGenerators() {
@@ -443,7 +443,7 @@ public class DBDManager {
         hologram.setVisible(false);
         hologram.setGravity(false);
         hologram.setCustomNameVisible(true);
-        hologram.setCustomName(ChatColor.AQUA + "" + ChatColor.BOLD + "GENERATOR");
+        hologram.customName(Text.cOrNull("&b" + "" + "&l" + "GENERATOR"));
         hologram.setInvulnerable(true);
         hologram.setMarker(true);
         generatorHolograms.put(loc, hologram);
@@ -462,9 +462,9 @@ public class DBDManager {
             GeneratorState gen = generators.get(entry.getKey());
             if (hologram != null && !hologram.isDead()) {
                 if (gen != null && gen.completed) {
-                    hologram.setCustomName(ChatColor.GREEN + "" + ChatColor.BOLD + "FIXED");
+                    hologram.customName(Text.cOrNull("&a" + "" + "&l" + "FIXED"));
                 } else {
-                    hologram.setCustomName(ChatColor.AQUA + "" + ChatColor.BOLD + "GENERATOR");
+                    hologram.customName(Text.cOrNull("&b" + "" + "&l" + "GENERATOR"));
                 }
 
                 for (Player p : Bukkit.getOnlinePlayers()) {
@@ -487,7 +487,7 @@ public class DBDManager {
         exitPortalHologram.setVisible(false);
         exitPortalHologram.setGravity(false);
         exitPortalHologram.setCustomNameVisible(true);
-        exitPortalHologram.setCustomName(ChatColor.GOLD + "" + ChatColor.BOLD + "ESCAPE");
+        exitPortalHologram.customName(Text.cOrNull("&6" + "" + "&l" + "ESCAPE"));
         exitPortalHologram.setInvulnerable(true);
         exitPortalHologram.setMarker(true);
 
@@ -509,7 +509,7 @@ public class DBDManager {
 
     private void showExitPortalToSurvivors() {
         if (exitPortalPos1 == null || exitPortalPos2 == null) {
-            Bukkit.broadcastMessage(ChatColor.RED + "Exit portal not set! Use /dbd setexitportalpos1 and /dbd setexitportalpos2");
+            Bukkit.broadcast(Text.c("&c" + "Exit portal not set! Use /dbd setexitportalpos1 and /dbd setexitportalpos2"));
             plugin.getLogger().warning("Exit portal positions not set!");
             return;
         }
@@ -518,15 +518,15 @@ public class DBDManager {
         createExitPortalHologram();
         startExitPortalParticles();
 
-        Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "All generators repaired!");
-        Bukkit.broadcastMessage(ChatColor.YELLOW + "Exit portal is now open! Survivors: Escape to win!");
+        Bukkit.broadcast(Text.c("&6" + "" + "&l" + "All generators repaired!"));
+        Bukkit.broadcast(Text.c("&e" + "Exit portal is now open! Survivors: Escape to win!"));
 
         for (UUID uuid : survivors) {
             Player p = Bukkit.getPlayer(uuid);
             if (p != null) {
                 p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 1.0f, 1.5f);
                 p.playSound(p.getLocation(), Sound.BLOCK_END_PORTAL_SPAWN, 1.0f, 1.0f);
-                p.sendMessage(ChatColor.GOLD + "Look for the glowing portal particles!");
+                p.sendMessage(Text.c("&6" + "Look for the glowing portal particles!"));
             }
         }
     }
@@ -635,11 +635,11 @@ public class DBDManager {
 
     public void start(CommandSender sender) {
         if (state == GameState.RUNNING) {
-            if (sender != null) sender.sendMessage(ChatColor.RED + "Game already running");
+            if (sender != null) sender.sendMessage(Text.c("&c" + "Game already running"));
             return;
         }
         if (gameStart == null) {
-            if (sender != null) sender.sendMessage(ChatColor.RED + "Set game start location first");
+            if (sender != null) sender.sendMessage(Text.c("&c" + "Set game start location first"));
             return;
         }
 
@@ -649,7 +649,7 @@ public class DBDManager {
         players.removeIf(p -> spectators.contains(p.getUniqueId()));
 
         if (players.size() < minPlayers) {
-            if (sender != null) sender.sendMessage(ChatColor.RED + "Need at least " + minPlayers + " players");
+            if (sender != null) sender.sendMessage(Text.c("&c" + "Need at least " + minPlayers + " players"));
             return;
         }
 
@@ -695,11 +695,11 @@ public class DBDManager {
         }
 
         killerPlayer.getInventory().addItem(new ItemStack(Material.IRON_SWORD));
-        killerPlayer.sendMessage(ChatColor.RED + "You are the KILLER! Hunt down the survivors!");
+        killerPlayer.sendMessage(Text.c("&c" + "You are the KILLER! Hunt down the survivors!"));
         killerPlayer.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, killerFreezeTime * 20, 255, false, false));
         killerPlayer.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.JUMP_BOOST, killerFreezeTime * 20, 200, false, false));
         killerPlayer.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS, killerFreezeTime * 20, 0, false, false));
-        killerPlayer.sendMessage(ChatColor.GRAY + "You are frozen for " + killerFreezeTime + " seconds! Survivors are hiding...");
+        killerPlayer.sendMessage(Text.c("&7" + "You are frozen for " + killerFreezeTime + " seconds! Survivors are hiding..."));
 
         // Hide killer nametag too
         if (hideNameTags && hideTeam != null) {
@@ -720,9 +720,9 @@ public class DBDManager {
                     killerFrozen = false;
 
                     for (Player p : Bukkit.getOnlinePlayers()) {
-                        p.sendMessage("");
-                        p.sendMessage(ChatColor.DARK_RED + "" + ChatColor.BOLD + "THE KILLER IS FREE! RUN!");
-                        p.sendMessage("");
+                        p.sendMessage(Text.c(""));
+                        p.sendMessage(Text.c("&4" + "" + "&l" + "THE KILLER IS FREE! RUN!"));
+                        p.sendMessage(Text.c(""));
 
                         if (survivors.contains(p.getUniqueId())) {
                             p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 1.0f, 0.8f);
@@ -736,18 +736,18 @@ public class DBDManager {
                 }
 
                 // Send chat message to everyone showing countdown
-                String countdownMessage = ChatColor.YELLOW + "Killer released in " + ChatColor.GOLD + timeLeft + ChatColor.YELLOW + (timeLeft == 1 ? " second" : " seconds");
+                String countdownMessage = "&e" + "Killer released in " + "&6" + timeLeft + "&e" + (timeLeft == 1 ? " second" : " seconds");
 
                 Player kp = Bukkit.getPlayer(killer);
                 if (kp != null) {
-                    kp.sendMessage(countdownMessage);
+                    kp.sendMessage(Text.c(countdownMessage));
                     kp.playSound(kp.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.5f, 1.0f);
                 }
 
                 for (UUID survivorId : survivors) {
                     Player survivor = Bukkit.getPlayer(survivorId);
                     if (survivor != null) {
-                        survivor.sendMessage(countdownMessage);
+                        survivor.sendMessage(Text.c(countdownMessage));
                         survivor.playSound(survivor.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.3f, 1.2f);
                     }
                 }
@@ -759,14 +759,14 @@ public class DBDManager {
         for (UUID uuid : survivors) {
             Player survivor = Bukkit.getPlayer(uuid);
             if (survivor != null) {
-                survivor.sendMessage(ChatColor.AQUA + "You are a SURVIVOR! Avoid the killer!");
-                survivor.sendMessage(ChatColor.GREEN + "The killer is frozen for " + killerFreezeTime + " seconds. Hide quickly!");
+                survivor.sendMessage(Text.c("&b" + "You are a SURVIVOR! Avoid the killer!"));
+                survivor.sendMessage(Text.c("&a" + "The killer is frozen for " + killerFreezeTime + " seconds. Hide quickly!"));
             }
         }
 
-        Bukkit.broadcastMessage(ChatColor.GOLD + "Dead by Daylight started!");
-        Bukkit.broadcastMessage(ChatColor.YELLOW + "1 Killer vs " + survivors.size() + " Survivors");
-        Bukkit.broadcastMessage(ChatColor.YELLOW + "Survivors: Survive for " + gameTimeMinutes + " minutes to win!");
+        Bukkit.broadcast(Text.c("&6" + "Dead by Daylight started!"));
+        Bukkit.broadcast(Text.c("&e" + "1 Killer vs " + survivors.size() + " Survivors"));
+        Bukkit.broadcast(Text.c("&e" + "Survivors: Survive for " + gameTimeMinutes + " minutes to win!"));
 
         setupHealthObjective();
         updateGeneratorHologramVisibility();
@@ -786,11 +786,11 @@ public class DBDManager {
 
     public void stop(CommandSender sender) {
         if (state != GameState.RUNNING && state != GameState.COUNTDOWN) {
-            sender.sendMessage(ChatColor.RED + "No game running");
+            sender.sendMessage(Text.c("&c" + "No game running"));
             return;
         }
         cancelAutoStart();
-        endGame(ChatColor.YELLOW + "Game stopped by admin");
+        endGame("&e" + "Game stopped by admin");
     }
 
     private void checkAutoStart() {
@@ -812,10 +812,10 @@ public class DBDManager {
         state = GameState.COUNTDOWN;
 
         for (Player p : Bukkit.getOnlinePlayers()) {
-            p.sendMessage("");
-            p.sendMessage(ChatColor.GREEN + "" + ChatColor.BOLD + "GAME STARTING IN 60 SECONDS!");
-            p.sendMessage(ChatColor.GRAY + "Get ready...");
-            p.sendMessage("");
+            p.sendMessage(Text.c(""));
+            p.sendMessage(Text.c("&a" + "" + "&l" + "GAME STARTING IN 60 SECONDS!"));
+            p.sendMessage(Text.c("&7" + "Get ready..."));
+            p.sendMessage(Text.c(""));
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.0f);
         }
 
@@ -831,9 +831,9 @@ public class DBDManager {
                 if (online < minPlayers) {
                     cancelAutoStart();
                     for (Player p : Bukkit.getOnlinePlayers()) {
-                        p.sendMessage("");
-                        p.sendMessage(ChatColor.RED + "Auto-start cancelled - not enough players");
-                        p.sendMessage("");
+                        p.sendMessage(Text.c(""));
+                        p.sendMessage(Text.c("&c" + "Auto-start cancelled - not enough players"));
+                        p.sendMessage(Text.c(""));
                     }
                     cancel();
                     return;
@@ -841,9 +841,9 @@ public class DBDManager {
 
                 if (timeLeft == 30 || timeLeft == 15 || timeLeft == 10 || timeLeft == 5 || timeLeft == 3 || timeLeft == 2 || timeLeft == 1) {
                     for (Player p : Bukkit.getOnlinePlayers()) {
-                        p.sendMessage("");
-                        p.sendMessage(ChatColor.YELLOW + "" + ChatColor.BOLD + "STARTING IN " + timeLeft + " SECOND" + (timeLeft > 1 ? "S" : "") + "!");
-                        p.sendMessage("");
+                        p.sendMessage(Text.c(""));
+                        p.sendMessage(Text.c("&e" + "" + "&l" + "STARTING IN " + timeLeft + " SECOND" + (timeLeft > 1 ? "S" : "") + "!"));
+                        p.sendMessage(Text.c(""));
 
                         float pitch = 1.0f;
                         if (timeLeft <= 3) pitch = 1.5f;
@@ -953,7 +953,7 @@ public class DBDManager {
         for (Map.Entry<Location, ArmorStand> entry : generatorHolograms.entrySet()) {
             ArmorStand hologram = entry.getValue();
             if (hologram != null && !hologram.isDead()) {
-                hologram.setCustomName(ChatColor.AQUA + "" + ChatColor.BOLD + "GENERATOR");
+                hologram.customName(Text.cOrNull("&b" + "" + "&l" + "GENERATOR"));
             }
         }
 
@@ -973,7 +973,7 @@ public class DBDManager {
         carryingPlayers.clear();
         beingCarried.clear();
 
-        Bukkit.broadcastMessage(reason);
+        Bukkit.broadcast(Text.c(reason));
 
         // Close all inventories first to prevent taking items from spectator menu
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -1009,7 +1009,7 @@ public class DBDManager {
                 hideTeam.removeEntry(p.getName());
             }
 
-            p.setPlayerListName(ChatColor.YELLOW + p.getName());
+            p.playerListName(Text.cOrNull("&e" + p.getName()));
 
             if (spawn != null) {
                 p.teleport(spawn);
@@ -1053,7 +1053,7 @@ public class DBDManager {
                 long remaining = (gameTimeMinutes * 60) - elapsed;
 
                 if (remaining <= 0) {
-                    endGame(ChatColor.GREEN + "SURVIVORS WIN! They survived the time limit!");
+                    endGame("&a" + "SURVIVORS WIN! They survived the time limit!");
                     cancel();
                 }
             }
@@ -1208,7 +1208,7 @@ public class DBDManager {
                 stand.setVisible(false);
                 stand.setGravity(false);
                 stand.setInvulnerable(true);
-                stand.setCustomName(ChatColor.GREEN + "" + ChatColor.BOLD + "MEDKIT");
+                stand.customName(Text.cOrNull("&a" + "" + "&l" + "MEDKIT"));
                 stand.setCustomNameVisible(true);
                 stand.setMarker(true);
 
@@ -1260,18 +1260,18 @@ public class DBDManager {
             ItemStack medkit = new ItemStack(Material.GOLDEN_APPLE);
             org.bukkit.inventory.meta.ItemMeta meta = medkit.getItemMeta();
             if (meta != null) {
-            meta.setDisplayName(ChatColor.GREEN + "" + ChatColor.BOLD + "MEDKIT");
-            meta.setLore(Arrays.asList(
-                ChatColor.GRAY + "Right-click and hold SHIFT to heal",
-                ChatColor.YELLOW + "Takes 4 seconds to use",
-                ChatColor.RED + "Use when bleeding!"
-            ));
+            meta.displayName(Text.c("&a" + "" + "&l" + "MEDKIT"));
+            meta.lore(Text.lore(Arrays.asList(
+                "&7" + "Right-click and hold SHIFT to heal",
+                "&e" + "Takes 4 seconds to use",
+                "&c" + "Use when bleeding!"
+            )));
                 medkit.setItemMeta(meta);
             }
 
             player.getInventory().addItem(medkit);
             player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1.0f, 1.0f);
-            player.sendMessage(ChatColor.GREEN + "You picked up a medkit! Right-click and hold SHIFT to heal.");
+            player.sendMessage(Text.c("&a" + "You picked up a medkit! Right-click and hold SHIFT to heal."));
             removeMedkit(nearestMedkit);
         }
     }
@@ -1287,13 +1287,13 @@ public class DBDManager {
         if (heldItem.getType() != Material.GOLDEN_APPLE ||
             !heldItem.hasItemMeta() ||
             !heldItem.getItemMeta().hasDisplayName() ||
-            !heldItem.getItemMeta().getDisplayName().contains("MEDKIT")) {
+            !Text.plain(heldItem.getItemMeta().displayName()).contains("MEDKIT")) {
             return; // Not holding a medkit, silently return
         }
 
         // Check if already using medkit
         if (medkitUseStart.containsKey(uuid)) {
-            player.sendMessage(ChatColor.RED + "You are already using a medkit!");
+            player.sendMessage(Text.c("&c" + "You are already using a medkit!"));
             return;
         }
 
@@ -1301,14 +1301,14 @@ public class DBDManager {
         Integer health = survivorHealth.getOrDefault(uuid, survivorMaxHealth);
 
         if (health >= survivorMaxHealth) {
-            player.sendMessage(ChatColor.RED + "You are already at full health!");
+            player.sendMessage(Text.c("&c" + "You are already at full health!"));
             return;
         }
 
         // Now we know they're holding a medkit and need healing
         // Start medkit usage
         medkitUseStart.put(uuid, System.currentTimeMillis());
-        player.sendMessage(ChatColor.YELLOW + "Using medkit... Hold SHIFT!");
+        player.sendMessage(Text.c("&e" + "Using medkit... Hold SHIFT!"));
 
         BukkitTask healingTask = new BukkitRunnable() {
                 int ticksPassed = 0;
@@ -1333,7 +1333,7 @@ public class DBDManager {
 
                     // Check if player stopped sneaking
                     if (!p.isSneaking()) {
-                        p.sendMessage(ChatColor.RED + "Medkit usage cancelled! You stopped sneaking!");
+                        p.sendMessage(Text.c("&c" + "Medkit usage cancelled! You stopped sneaking!"));
                         medkitUseStart.remove(uuid);
                         medkitUseTasks.remove(uuid);
                         cancel();
@@ -1353,12 +1353,12 @@ public class DBDManager {
                     int percentage = (int) (progress * 100);
                     int filled = (int) (progress * 20);
 
-                    String bar = ChatColor.GREEN + "[";
+                    String bar = "&a" + "[";
                     for (int i = 0; i < 20; i++) {
                         bar += (i < filled) ? "█" : "░";
                     }
-                    bar += "] " + ChatColor.YELLOW + percentage + "%";
-                    p.sendActionBar(bar);
+                    bar += "] " + "&e" + percentage + "%";
+                    p.sendActionBar(Text.c(bar));
 
                     // Complete healing
                     if (ticksPassed >= totalTicks) {
@@ -1376,11 +1376,11 @@ public class DBDManager {
                         p.spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 20, 0.5, 0.5, 0.5, 0.1);
 
                         if (newHealth >= survivorMaxHealth) {
-                            p.sendMessage(ChatColor.GREEN + "Fully healed! Health: " + survivorMaxHealth + "/" + survivorMaxHealth);
+                            p.sendMessage(Text.c("&a" + "Fully healed! Health: " + survivorMaxHealth + "/" + survivorMaxHealth));
                             p.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
                             p.removePotionEffect(org.bukkit.potion.PotionEffectType.JUMP_BOOST);
                         } else {
-                            p.sendMessage(ChatColor.YELLOW + "+ Healing complete! Health: " + newHealth + "/" + survivorMaxHealth);
+                            p.sendMessage(Text.c("&e" + "+ Healing complete! Health: " + newHealth + "/" + survivorMaxHealth));
                             applySurvivorEffects(p, newHealth);
                         }
 
@@ -1404,7 +1404,7 @@ public class DBDManager {
             }
             Player player = Bukkit.getPlayer(uuid);
             if (player != null) {
-                player.sendMessage(ChatColor.RED + "Medkit usage interrupted!");
+                player.sendMessage(Text.c("&c" + "Medkit usage interrupted!"));
             }
         }
     }
@@ -1519,11 +1519,11 @@ public class DBDManager {
                 }
 
                 for (Player p : Bukkit.getOnlinePlayers()) {
-                    String bar = ChatColor.YELLOW + String.format("Time: %d:%02d ", minutes, seconds);
-                    bar += ChatColor.GREEN + "Alive: " + aliveSurvivors + " ";
-                    bar += ChatColor.RED + "Downed: " + downedSurvivors + " ";
-                    bar += ChatColor.AQUA + "Gens: " + completedGens + "/" + generators.size();
-                    p.sendActionBar(bar);
+                    String bar = "&e" + String.format("Time: %d:%02d ", minutes, seconds);
+                    bar += "&a" + "Alive: " + aliveSurvivors + " ";
+                    bar += "&c" + "Downed: " + downedSurvivors + " ";
+                    bar += "&b" + "Gens: " + completedGens + "/" + generators.size();
+                    p.sendActionBar(Text.c(bar));
                 }
 
                 updateHealthHolograms();
@@ -1565,7 +1565,7 @@ public class DBDManager {
         }
 
         if (killerFrozen) {
-            damager.sendMessage(ChatColor.RED + "You are still frozen! Wait for the countdown to end.");
+            damager.sendMessage(Text.c("&c" + "You are still frozen! Wait for the countdown to end."));
             return true;
         }
 
@@ -1587,7 +1587,7 @@ public class DBDManager {
         if (killerHitCooldowns.containsKey(killerId)) {
             long timeLeft = hitCooldownMs - (System.currentTimeMillis() - killerHitCooldowns.get(killerId));
             if (timeLeft > 0) {
-                damager.sendMessage(ChatColor.RED + "Cooldown! Wait " + String.format("%.1f", timeLeft / 1000.0) + "s");
+                damager.sendMessage(Text.c("&c" + "Cooldown! Wait " + String.format("%.1f", timeLeft / 1000.0) + "s"));
                 return true;
             } else {
                 killerHitCooldowns.remove(killerId);
@@ -1601,7 +1601,7 @@ public class DBDManager {
             long timeLeft = 3000 - elapsed;
 
             if (timeLeft > 0) {
-                damager.sendMessage(ChatColor.YELLOW + victim.getName() + " is invulnerable! " + String.format("%.1f", timeLeft / 1000.0) + "s remaining");
+                damager.sendMessage(Text.c("&e" + victim.getName() + " is invulnerable! " + String.format("%.1f", timeLeft / 1000.0) + "s remaining"));
                 damager.playSound(damager.getLocation(), Sound.ENTITY_ITEM_BREAK, 1.0f, 0.5f);
                 return true; // Cancel damage
             } else {
@@ -1684,8 +1684,8 @@ public class DBDManager {
                 downPlayer(victim);
             } else {
                 applySurvivorEffects(victim, currentHealth);
-                victim.sendMessage(ChatColor.RED + "Hit by killer! Health: " + currentHealth + "/" + survivorMaxHealth);
-                damager.sendMessage(ChatColor.GREEN + "Hit! Survivor health: " + currentHealth + "/" + survivorMaxHealth);
+                victim.sendMessage(Text.c("&c" + "Hit by killer! Health: " + currentHealth + "/" + survivorMaxHealth));
+                damager.sendMessage(Text.c("&a" + "Hit! Survivor health: " + currentHealth + "/" + survivorMaxHealth));
             }
 
             return true;
@@ -1711,7 +1711,7 @@ public class DBDManager {
             if (carrier != null) {
                 carrier.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
                 carrier.eject();
-                carrier.sendMessage(ChatColor.RED + victim.getName() + " was downed again!");
+                carrier.sendMessage(Text.c("&c" + victim.getName() + " was downed again!"));
             }
         }
         // Can't be carrying someone if getting downed, but cleanup just in case
@@ -1727,10 +1727,10 @@ public class DBDManager {
 
         downedPlayers.put(victimUUID, System.currentTimeMillis());
 
-        victim.sendMessage("");
-        victim.sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "YOU'VE BEEN DOWNED!");
-        victim.sendMessage(ChatColor.YELLOW + "Wait for a survivor to revive you!");
-        victim.sendMessage("");
+        victim.sendMessage(Text.c(""));
+        victim.sendMessage(Text.c("&c" + "" + "&l" + "YOU'VE BEEN DOWNED!"));
+        victim.sendMessage(Text.c("&e" + "Wait for a survivor to revive you!"));
+        victim.sendMessage(Text.c(""));
         victim.playSound(victim.getLocation(), Sound.ENTITY_PLAYER_DEATH, 1.0f, 0.7f);
 
         // Notify all players that someone was downed
@@ -1743,16 +1743,16 @@ public class DBDManager {
 
             if (survivorsCopy.contains(p.getUniqueId())) {
                 // Survivors get notification to help
-                p.sendMessage("");
-                p.sendMessage(ChatColor.RED + "" + ChatColor.BOLD + victim.getName() + " HAS BEEN DOWNED!");
-                p.sendMessage(ChatColor.YELLOW + "Go help them before it's too late!");
-                p.sendMessage("");
+                p.sendMessage(Text.c(""));
+                p.sendMessage(Text.c("&c" + "" + "&l" + victim.getName() + " HAS BEEN DOWNED!"));
+                p.sendMessage(Text.c("&e" + "Go help them before it's too late!"));
+                p.sendMessage(Text.c(""));
                 p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1.0f, 0.8f);
             } else if (killerCopy != null && p.getUniqueId().equals(killerCopy)) {
                 // Killer gets notification
-                p.sendMessage("");
-                p.sendMessage(ChatColor.DARK_RED + "" + ChatColor.BOLD + victim.getName() + " IS DOWN!");
-                p.sendMessage("");
+                p.sendMessage(Text.c(""));
+                p.sendMessage(Text.c("&4" + "" + "&l" + victim.getName() + " IS DOWN!"));
+                p.sendMessage(Text.c(""));
                 p.playSound(p.getLocation(), Sound.ENTITY_WITHER_HURT, 0.8f, 1.5f);
             }
         }
@@ -1786,7 +1786,7 @@ public class DBDManager {
                     killPlayer(downedPlayer);
                 }
             }
-            endGame(ChatColor.RED + "KILLER WINS! All survivors are down with no one to revive!");
+            endGame("&c" + "KILLER WINS! All survivors are down with no one to revive!");
             return;
         }
 
@@ -1827,7 +1827,7 @@ public class DBDManager {
                 }
 
                 // Send title to downed player
-                victim.sendTitle(ChatColor.RED + "DOWNED", ChatColor.YELLOW + "" + timeLeft + " seconds left", 0, 25, 5);
+                victim.showTitle(Text.title("&c" + "DOWNED", "&e" + "" + timeLeft + " seconds left", 0, 25, 5));
 
                 // Send countdown to all players at certain intervals
                 if (timeLeft == 10 || timeLeft == 5 || timeLeft == 3) {
@@ -1839,7 +1839,7 @@ public class DBDManager {
                         if (p.getUniqueId().equals(victim.getUniqueId())) continue;
 
                         if (survivorsCopy.contains(p.getUniqueId()) && !downedCopy.containsKey(p.getUniqueId())) {
-                            p.sendMessage(ChatColor.RED + victim.getName() + " has " + ChatColor.YELLOW + timeLeft + " seconds " + ChatColor.RED + "left!");
+                            p.sendMessage(Text.c("&c" + victim.getName() + " has " + "&e" + timeLeft + " seconds " + "&c" + "left!"));
                             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 2.0f);
                         }
                     }
@@ -1855,7 +1855,7 @@ public class DBDManager {
                         if (p.getUniqueId().equals(victim.getUniqueId())) continue;
 
                         if (survivorsCopy.contains(p.getUniqueId()) && !downedCopy.containsKey(p.getUniqueId())) {
-                            p.sendActionBar(ChatColor.DARK_RED + victim.getName() + " - " + timeLeft + "s left!");
+                            p.sendActionBar(Text.c("&4" + victim.getName() + " - " + timeLeft + "s left!"));
                         }
                     }
                 }
@@ -1887,7 +1887,7 @@ public class DBDManager {
                 }
             }
 
-            endGame(ChatColor.RED + "KILLER WINS! All survivors are down!");
+            endGame("&c" + "KILLER WINS! All survivors are down!");
         }
     }
 
@@ -1912,7 +1912,7 @@ public class DBDManager {
             if (carrier != null) {
                 carrier.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
                 carrier.eject();
-                carrier.sendMessage(ChatColor.RED + victim.getName() + " was eliminated!");
+                carrier.sendMessage(Text.c("&c" + victim.getName() + " was eliminated!"));
             }
         }
 
@@ -1940,20 +1940,20 @@ public class DBDManager {
         // Hide their name in tab list
         hideTeam.addEntry(victim.getName());
 
-        victim.sendMessage("");
-        victim.sendMessage(ChatColor.DARK_RED + "" + ChatColor.BOLD + "YOU ARE DEAD!");
-        victim.sendMessage(ChatColor.GRAY + "You are now spectating invisibly");
-        victim.sendMessage(ChatColor.GRAY + "Right-click compass to teleport to players");
-        victim.sendMessage("");
+        victim.sendMessage(Text.c(""));
+        victim.sendMessage(Text.c("&4" + "" + "&l" + "YOU ARE DEAD!"));
+        victim.sendMessage(Text.c("&7" + "You are now spectating invisibly"));
+        victim.sendMessage(Text.c("&7" + "Right-click compass to teleport to players"));
+        victim.sendMessage(Text.c(""));
         victim.playSound(victim.getLocation(), Sound.ENTITY_WITHER_DEATH, 0.8f, 0.8f);
 
         updateTablist();
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (!p.getUniqueId().equals(victim.getUniqueId())) {
-                p.sendMessage("");
-                p.sendMessage(ChatColor.DARK_RED + "" + ChatColor.BOLD + victim.getName() + " HAS BEEN ELIMINATED!");
-                p.sendMessage("");
+                p.sendMessage(Text.c(""));
+                p.sendMessage(Text.c("&4" + "" + "&l" + victim.getName() + " HAS BEEN ELIMINATED!"));
+                p.sendMessage(Text.c(""));
                 p.playSound(p.getLocation(), Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.5f, 1.0f);
             }
         }
@@ -1968,7 +1968,7 @@ public class DBDManager {
         }
 
         if (aliveCount == 0) {
-            endGame(ChatColor.RED + "KILLER WINS! All survivors eliminated!");
+            endGame("&c" + "KILLER WINS! All survivors eliminated!");
         }
     }
 
@@ -1979,7 +1979,7 @@ public class DBDManager {
 
         // Can't shift if carrying someone
         if (carryingPlayers.containsKey(shifter.getUniqueId())) {
-            shifter.sendMessage(ChatColor.RED + "You can't do this while carrying someone!");
+            shifter.sendMessage(Text.c("&c" + "You can't do this while carrying someone!"));
             return;
         }
 
@@ -1992,7 +1992,7 @@ public class DBDManager {
             if (shifter.getLocation().distance(downed.getLocation()) <= 2.0) {
                 // Check if downed player is being carried by someone else
                 if (beingCarried.containsKey(downedUuid)) {
-                    shifter.sendMessage(ChatColor.RED + downed.getName() + " is being carried! They need to be put down first.");
+                    shifter.sendMessage(Text.c("&c" + downed.getName() + " is being carried! They need to be put down first."));
                     foundDowned = true;
                     break;
                 }
@@ -2024,7 +2024,7 @@ public class DBDManager {
                             startGeneratorRepair(genLoc, gen);
                         }
 
-                        shifter.sendMessage(ChatColor.GREEN + "Repairing generator... (" + playersOnGenerator.get(genLoc).size() + " player(s))");
+                        shifter.sendMessage(Text.c("&a" + "Repairing generator... (" + playersOnGenerator.get(genLoc).size() + " player(s))"));
                     }
                     return;
                 }
@@ -2067,7 +2067,7 @@ public class DBDManager {
                 if (!reviver.isSneaking() || reviver.getLocation().distance(downed.getLocation()) > 2.0) {
                     revivers.remove(downed.getUniqueId());
                     reviveStartTimes.remove(downed.getUniqueId());
-                    reviver.sendMessage(ChatColor.RED + "Revive cancelled!");
+                    reviver.sendMessage(Text.c("&c" + "Revive cancelled!"));
                     removeReviveHologram(downed.getUniqueId());
                     cancel();
                     return;
@@ -2076,7 +2076,7 @@ public class DBDManager {
                 double progress = (double) elapsed / reviveTime;
                 int percentage = (int) (progress * 100);
 
-                String bar = ChatColor.GREEN + "[";
+                String bar = "&a" + "[";
                 int filled = (int) (progress * 20);
                 for (int i = 0; i < 20; i++) {
                     bar += (i < filled) ? "■" : "□";
@@ -2085,11 +2085,11 @@ public class DBDManager {
 
                 if (reviveHologram != null && !reviveHologram.isDead()) {
                     reviveHologram.teleport(downed.getLocation().add(0, 2.3, 0));
-                    reviveHologram.setCustomName(ChatColor.GREEN + "Reviving... " + percentage + "%");
+                    reviveHologram.customName(Text.cOrNull("&a" + "Reviving... " + percentage + "%"));
                 }
 
-                reviver.sendActionBar(ChatColor.YELLOW + "Reviving... " + bar);
-                downed.sendActionBar(ChatColor.AQUA + "Being revived... " + bar);
+                reviver.sendActionBar(Text.c("&e" + "Reviving... " + bar));
+                downed.sendActionBar(Text.c("&b" + "Being revived... " + bar));
 
                 if (elapsed % 2 == 0) {
                     reviver.playSound(reviver.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.5f, 1.5f);
@@ -2119,17 +2119,17 @@ public class DBDManager {
 
                     downed.setHealth(Math.min(20, downed.getHealth() + 10));
 
-                    downed.sendMessage("");
-                    downed.sendMessage(ChatColor.GREEN + "" + ChatColor.BOLD + "YOU'VE BEEN REVIVED!");
-                    downed.sendMessage(ChatColor.YELLOW + "Revived by " + reviver.getName());
-                    downed.sendMessage(ChatColor.GRAY + "You are invulnerable for 3 seconds!");
-                    downed.sendMessage("");
+                    downed.sendMessage(Text.c(""));
+                    downed.sendMessage(Text.c("&a" + "" + "&l" + "YOU'VE BEEN REVIVED!"));
+                    downed.sendMessage(Text.c("&e" + "Revived by " + reviver.getName()));
+                    downed.sendMessage(Text.c("&7" + "You are invulnerable for 3 seconds!"));
+                    downed.sendMessage(Text.c(""));
                     downed.playSound(downed.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
 
-                    reviver.sendMessage("");
-                    reviver.sendMessage(ChatColor.GREEN + "" + ChatColor.BOLD + "REVIVE SUCCESSFUL!");
-                    reviver.sendMessage(ChatColor.YELLOW + "You saved " + downed.getName());
-                    reviver.sendMessage("");
+                    reviver.sendMessage(Text.c(""));
+                    reviver.sendMessage(Text.c("&a" + "" + "&l" + "REVIVE SUCCESSFUL!"));
+                    reviver.sendMessage(Text.c("&e" + "You saved " + downed.getName()));
+                    reviver.sendMessage(Text.c(""));
                     reviver.playSound(reviver.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
 
                     invulnerablePlayers.put(downed.getUniqueId(), System.currentTimeMillis());
@@ -2149,13 +2149,13 @@ public class DBDManager {
                             if (timeLeft <= 0) {
                                 invulnerablePlayers.remove(downed.getUniqueId());
                                 downed.removePotionEffect(org.bukkit.potion.PotionEffectType.GLOWING);
-                                downed.sendMessage(ChatColor.YELLOW + "You are no longer invulnerable!");
+                                downed.sendMessage(Text.c("&e" + "You are no longer invulnerable!"));
                                 cancel();
                                 return;
                             }
 
                             // Show action bar countdown
-                            downed.sendActionBar(ChatColor.GOLD + "⚡ INVULNERABLE: " + timeLeft + "s ⚡");
+                            downed.sendActionBar(Text.c("&6" + "⚡ INVULNERABLE: " + timeLeft + "s ⚡"));
 
                             // Spawn protection particles around player
                             downed.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING,
@@ -2211,7 +2211,7 @@ public class DBDManager {
         }
 
         int percentage = (int) (progress * 100);
-        String bar = ChatColor.AQUA + "[";
+        String bar = "&b" + "[";
         int filled = (int) (progress * 10);
         for (int i = 0; i < 10; i++) {
             bar += (i < filled) ? "█" : "░";
@@ -2219,7 +2219,7 @@ public class DBDManager {
         bar += "] " + percentage + "%";
 
         hologram.teleport(genLoc.clone().add(0.5, 2.5, 0.5));
-        hologram.setCustomName(bar + ChatColor.GRAY + " (" + playerCount + "p)");
+        hologram.customName(Text.cOrNull(bar + "&7" + " (" + playerCount + "p)"));
     }
 
     public boolean isRunning() {
@@ -2248,7 +2248,7 @@ public class DBDManager {
 
     public void handlePlayerJoin(Player player) {
         if (state == GameState.LOBBY) {
-            player.setPlayerListName(ChatColor.YELLOW + player.getName());
+            player.playerListName(Text.cOrNull("&e" + player.getName()));
             checkAutoStart();
         } else if (state == GameState.COUNTDOWN || state == GameState.RUNNING) {
             spectators.add(player.getUniqueId());
@@ -2266,10 +2266,10 @@ public class DBDManager {
             // Hide their nametag
             hideTeam.addEntry(player.getName());
 
-            player.sendMessage("");
-            player.sendMessage(ChatColor.YELLOW + "Game in progress. You are spectating.");
-            player.sendMessage(ChatColor.GRAY + "Right-click compass to teleport to players");
-            player.sendMessage("");
+            player.sendMessage(Text.c(""));
+            player.sendMessage(Text.c("&e" + "Game in progress. You are spectating."));
+            player.sendMessage(Text.c("&7" + "Right-click compass to teleport to players"));
+            player.sendMessage(Text.c(""));
 
             if (gameStart != null) {
                 player.teleport(gameStart);
@@ -2294,11 +2294,11 @@ public class DBDManager {
 
         hideTeam.addEntry(player.getName());
 
-        player.sendMessage("");
-        player.sendMessage(ChatColor.YELLOW + "Game in progress!");
-        player.sendMessage(ChatColor.GRAY + "You are spectating invisibly");
-        player.sendMessage(ChatColor.GRAY + "Right-click compass to teleport to players");
-        player.sendMessage("");
+        player.sendMessage(Text.c(""));
+        player.sendMessage(Text.c("&e" + "Game in progress!"));
+        player.sendMessage(Text.c("&7" + "You are spectating invisibly"));
+        player.sendMessage(Text.c("&7" + "Right-click compass to teleport to players"));
+        player.sendMessage(Text.c(""));
     }
 
     public void handlePlayerRightClick(Player clicker, Player clicked) {
@@ -2310,13 +2310,13 @@ public class DBDManager {
         if (downedPlayers.containsKey(clicked.getUniqueId())) {
             // Check if already being carried by someone
             if (beingCarried.containsKey(clicked.getUniqueId())) {
-                clicker.sendMessage(ChatColor.RED + clicked.getName() + " is already being carried!");
+                clicker.sendMessage(Text.c("&c" + clicked.getName() + " is already being carried!"));
                 return;
             }
 
             // Check if clicker is already carrying someone
             if (carryingPlayers.containsKey(clicker.getUniqueId())) {
-                clicker.sendMessage(ChatColor.RED + "You are already carrying someone!");
+                clicker.sendMessage(Text.c("&c" + "You are already carrying someone!"));
                 return;
             }
 
@@ -2346,8 +2346,8 @@ public class DBDManager {
         ));
 
         // Send messages
-        carrier.sendMessage(ChatColor.YELLOW + "You are now carrying " + downed.getName() + "! Shift to drop them.");
-        downed.sendMessage(ChatColor.AQUA + carrier.getName() + " is carrying you to safety!");
+        carrier.sendMessage(Text.c("&e" + "You are now carrying " + downed.getName() + "! Shift to drop them."));
+        downed.sendMessage(Text.c("&b" + carrier.getName() + " is carrying you to safety!"));
 
         // Play pickup sound
         carrier.playSound(carrier.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1.0f, 0.8f);
@@ -2358,7 +2358,7 @@ public class DBDManager {
             UUID reviverUUID = revivers.remove(downedUUID);
             Player reviver = Bukkit.getPlayer(reviverUUID);
             if (reviver != null) {
-                reviver.sendMessage(ChatColor.RED + "Revive cancelled! " + downed.getName() + " is being carried away.");
+                reviver.sendMessage(Text.c("&c" + "Revive cancelled! " + downed.getName() + " is being carried away."));
             }
             reviveStartTimes.remove(downedUUID);
             removeReviveHologram(downedUUID);
@@ -2383,13 +2383,13 @@ public class DBDManager {
             dropLocation.add(carrier.getLocation().getDirection().multiply(-1).setY(0).normalize());
             downed.teleport(dropLocation);
 
-            downed.sendMessage(ChatColor.YELLOW + carrier.getName() + " put you down.");
+            downed.sendMessage(Text.c("&e" + carrier.getName() + " put you down."));
         }
 
         // Remove slowness from carrier
         carrier.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
 
-        carrier.sendMessage(ChatColor.YELLOW + "You put down " + (downed != null ? downed.getName() : "the player") + ".");
+        carrier.sendMessage(Text.c("&e" + "You put down " + (downed != null ? downed.getName() : "the player") + "."));
 
         // Play drop sound
         carrier.playSound(carrier.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1.0f, 1.2f);
@@ -2422,7 +2422,7 @@ public class DBDManager {
             // Only send message if player was actually repairing
             removePlayerBossBar(player.getUniqueId());
             removeRepairHologram(player.getUniqueId());
-            player.sendMessage(ChatColor.RED + "Generator repair cancelled!");
+            player.sendMessage(Text.c("&c" + "Generator repair cancelled!"));
         }
     }
 
@@ -2444,9 +2444,9 @@ public class DBDManager {
                 cancelAutoStart();
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     if (!p.getUniqueId().equals(uuid)) {
-                        p.sendMessage("");
-                        p.sendMessage(ChatColor.RED + "Auto-start cancelled - not enough players");
-                        p.sendMessage("");
+                        p.sendMessage(Text.c(""));
+                        p.sendMessage(Text.c("&c" + "Auto-start cancelled - not enough players"));
+                        p.sendMessage(Text.c(""));
                     }
                 }
             }
@@ -2481,7 +2481,7 @@ public class DBDManager {
             if (carrier != null) {
                 carrier.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
                 carrier.eject();
-                carrier.sendMessage(ChatColor.YELLOW + "The player you were carrying has disconnected.");
+                carrier.sendMessage(Text.c("&e" + "The player you were carrying has disconnected."));
             }
         }
 
@@ -2497,7 +2497,7 @@ public class DBDManager {
         }
 
         if (killer != null && uuid.equals(killer)) {
-            endGame(ChatColor.RED + "Killer left - Survivors win!");
+            endGame("&c" + "Killer left - Survivors win!");
             return;
         }
 
@@ -2514,10 +2514,10 @@ public class DBDManager {
             }
 
             if (aliveCount == 0) {
-                endGame(ChatColor.RED + "All survivors eliminated or left!");
+                endGame("&c" + "All survivors eliminated or left!");
             }
 
-            Bukkit.broadcastMessage(ChatColor.YELLOW + (player != null ? player.getName() : "A player") + " left the game!");
+            Bukkit.broadcast(Text.c("&e" + (player != null ? player.getName() : "A player") + " left the game!"));
         }
     }
 
@@ -2545,12 +2545,12 @@ public class DBDManager {
         escapedPlayers.add(uuid);
         spectators.add(uuid);
 
-        player.sendTitle(ChatColor.GREEN + "" + ChatColor.BOLD + "YOU ESCAPED!",
-            ChatColor.YELLOW + "You survived!", 10, 70, 20);
-        player.sendMessage("");
-        player.sendMessage(ChatColor.GREEN + "" + ChatColor.BOLD + "YOU ESCAPED!");
-        player.sendMessage(ChatColor.YELLOW + "Congratulations! You survived!");
-        player.sendMessage("");
+        player.showTitle(Text.title("&a" + "" + "&l" + "YOU ESCAPED!",
+            "&e" + "You survived!", 10, 70, 20));
+        player.sendMessage(Text.c(""));
+        player.sendMessage(Text.c("&a" + "" + "&l" + "YOU ESCAPED!"));
+        player.sendMessage(Text.c("&e" + "Congratulations! You survived!"));
+        player.sendMessage(Text.c(""));
 
         // Make them a proper spectator like dead players (ADVENTURE + invisibility)
         player.setGameMode(GameMode.ADVENTURE);
@@ -2580,9 +2580,9 @@ public class DBDManager {
         }
 
         if (aliveNotEscaped == 0 && downedCount > 0) {
-            endGame(ChatColor.GREEN + "SURVIVORS WIN! " + escapedCount + " escaped!");
+            endGame("&a" + "SURVIVORS WIN! " + escapedCount + " escaped!");
         } else if (aliveNotEscaped == 0 && downedCount == 0) {
-            endGame(ChatColor.GREEN + "ALL SURVIVORS ESCAPED! Perfect victory!");
+            endGame("&a" + "ALL SURVIVORS ESCAPED! Perfect victory!");
         }
     }
 
@@ -2632,7 +2632,7 @@ public class DBDManager {
                         removePlayerBossBar(playerId);
                         removeRepairHologram(playerId);
                         if (p != null) {
-                            p.sendMessage(ChatColor.RED + "Stopped repairing generator!");
+                            p.sendMessage(Text.c("&c" + "Stopped repairing generator!"));
                         }
                     }
                 }
@@ -2670,7 +2670,7 @@ public class DBDManager {
                     for (UUID playerId : workingPlayers) {
                         Player p = Bukkit.getPlayer(playerId);
                         if (p != null) {
-                            p.sendMessage(ChatColor.GREEN + "" + ChatColor.BOLD + "GENERATOR REPAIRED!");
+                            p.sendMessage(Text.c("&a" + "" + "&l" + "GENERATOR REPAIRED!"));
                             p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1.0f, 1.5f);
                             removePlayerBossBar(playerId);
                             removeRepairHologram(playerId);
@@ -2711,7 +2711,7 @@ public class DBDManager {
         }
         
         int percentage = (int) (progress * 100);
-        bossBar.setTitle(ChatColor.AQUA + "Repairing: " + percentage + "% " + ChatColor.GRAY + "(" + playerCount + " player" + (playerCount > 1 ? "s" : "") + ")");
+        bossBar.setTitle("&b" + "Repairing: " + percentage + "% " + "&7" + "(" + playerCount + " player" + (playerCount > 1 ? "s" : "") + ")");
         bossBar.setProgress(Math.min(1.0, Math.max(0.0, progress)));
     }
 
@@ -2877,10 +2877,10 @@ public class DBDManager {
         org.bukkit.inventory.ItemStack compass = new org.bukkit.inventory.ItemStack(org.bukkit.Material.COMPASS);
         org.bukkit.inventory.meta.ItemMeta meta = compass.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName(ChatColor.AQUA + "Teleport to Player");
+            meta.displayName(Text.c("&b" + "Teleport to Player"));
             java.util.List<String> lore = new java.util.ArrayList<>();
-            lore.add(ChatColor.GRAY + "Right-click to open menu");
-            meta.setLore(lore);
+            lore.add("&7" + "Right-click to open menu");
+            meta.lore(Text.lore(lore));
             compass.setItemMeta(meta);
         }
         p.getInventory().setItem(0, compass);
@@ -2906,7 +2906,7 @@ public class DBDManager {
         }
 
         // Create inventory GUI with dynamic size
-        org.bukkit.inventory.Inventory inv = Bukkit.createInventory(null, invSize, ChatColor.DARK_GRAY + "Teleport to Player");
+        org.bukkit.inventory.Inventory inv = Bukkit.createInventory(null, invSize, Text.c("&8" + "Teleport to Player"));
 
         // Add killer with their player head
         if (killer != null) {
@@ -2916,10 +2916,10 @@ public class DBDManager {
                 org.bukkit.inventory.meta.SkullMeta meta = (org.bukkit.inventory.meta.SkullMeta) item.getItemMeta();
                 if (meta != null) {
                     meta.setOwningPlayer(killerPlayer);
-                    meta.setDisplayName(ChatColor.RED + "Killer: " + ChatColor.YELLOW + killerPlayer.getName());
+                    meta.displayName(Text.c("&c" + "Killer: " + "&e" + killerPlayer.getName()));
                     java.util.List<String> lore = new java.util.ArrayList<>();
-                    lore.add(ChatColor.GRAY + "Click to teleport");
-                    meta.setLore(lore);
+                    lore.add("&7" + "Click to teleport");
+                    meta.lore(Text.lore(lore));
                     item.setItemMeta(meta);
                 }
                 inv.addItem(item);
@@ -2934,10 +2934,10 @@ public class DBDManager {
                 org.bukkit.inventory.meta.SkullMeta meta = (org.bukkit.inventory.meta.SkullMeta) item.getItemMeta();
                 if (meta != null) {
                     meta.setOwningPlayer(survivor);
-                    meta.setDisplayName(ChatColor.AQUA + "Survivor: " + ChatColor.YELLOW + survivor.getName());
+                    meta.displayName(Text.c("&b" + "Survivor: " + "&e" + survivor.getName()));
                     java.util.List<String> lore = new java.util.ArrayList<>();
-                    lore.add(ChatColor.GRAY + "Click to teleport");
-                    meta.setLore(lore);
+                    lore.add("&7" + "Click to teleport");
+                    meta.lore(Text.lore(lore));
                     item.setItemMeta(meta);
                 }
                 inv.addItem(item);
