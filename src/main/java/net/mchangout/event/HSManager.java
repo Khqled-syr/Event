@@ -11,9 +11,6 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.scoreboard.Scoreboard;
-import org.bukkit.scoreboard.ScoreboardManager;
-import org.bukkit.scoreboard.Team;
 
 import java.util.*;
 
@@ -57,8 +54,6 @@ public class HSManager {
     private BukkitTask actionBarTask;
     private BukkitTask worldBorderTask;
     private BukkitTask autoStartTask;
-    private Team hideTeam;
-    private Team aliveTeam;
     private boolean entitySizeAvailable;
     private WorldBorder worldBorder;
     private long gameStartTime;
@@ -115,30 +110,7 @@ public class HSManager {
     }
 
     private void setupScoreboard() {
-        ScoreboardManager manager = Bukkit.getScoreboardManager();
-        if (manager == null) return;
-        Scoreboard scoreboard = manager.getMainScoreboard();
-
-        // Clean up existing teams first to prevent duplicates on reload
-        Team existingTeam = scoreboard.getTeam("hs_hide");
-        if (existingTeam != null) {
-            existingTeam.unregister();
-        }
-        Team existingAliveTeam = scoreboard.getTeam("hs_alive");
-        if (existingAliveTeam != null) {
-            existingAliveTeam.unregister();
-        }
-
-        // Team for hiders and spectators - can see each other even when invisible
-        hideTeam = scoreboard.registerNewTeam("hs_hide");
-        hideTeam.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
-        hideTeam.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
-        hideTeam.setCanSeeFriendlyInvisibles(true); // Hiders can see invisible spectators
-
-        // Team for alive players - nametags hidden from everyone
-        aliveTeam = scoreboard.registerNewTeam("hs_alive");
-        aliveTeam.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
-        aliveTeam.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
+        // Nametags are hidden through core (CoreDisplay), nothing to set up here.
     }
 
     private void setupEntitySize() {
@@ -478,7 +450,7 @@ public class HSManager {
                 p.sendMessage(Text.c(CC.s("&7Then find all the hiders")));
                 p.sendMessage(Text.c(""));
                 p.showTitle(Text.title(CC.s("&cSEEKER"), CC.s("&7Find the hiders"), 10, 60, 10));
-                // Seekers are NOT added to hideTeam so they can't see spectators
+                // Seekers: nametag hidden below like everyone else
             } else {
                 hiders.add(p.getUniqueId());
                 p.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, Integer.MAX_VALUE, hiderJumpBoostLevel - 1, false, false, false));
@@ -491,11 +463,11 @@ public class HSManager {
                 p.sendMessage(Text.c(CC.s("&7You are smaller to help you hide")));
                 p.sendMessage(Text.c(""));
                 p.showTitle(Text.title(CC.s("&bHIDER"), CC.s("&7Go hide now"), 10, 60, 10));
-                // Add hiders to hideTeam so they can see spectators
-                hideTeam.addEntry(p.getName());
+                // Hiders' nametags are hidden (core)
+                plugin.getDisplay().hide(p);
             }
-            // Add ALL players to aliveTeam to hide their nametags
-            aliveTeam.addEntry(p.getName());
+            // Everyone's nametag is hidden while the round runs
+            plugin.getDisplay().hide(p);
             p.teleport(gameStart);
             p.playerListName(Text.cOrNull(""));
         }
@@ -802,8 +774,7 @@ public class HSManager {
 
     private void resetPlayer(Player p) {
         if (p == null) return;
-        hideTeam.removeEntry(p.getName());
-        aliveTeam.removeEntry(p.getName());
+        plugin.getDisplay().show(p);
         p.playerListName(Text.cOrNull(p.getName()));
 
         // Clear inventory (removes compass and any other items)
@@ -965,9 +936,8 @@ public class HSManager {
         victim.setFlying(true);
         giveSpectatorCompass(victim);
 
-        // Remove from aliveTeam and add to hideTeam so spectators are visible to remaining hiders
-        aliveTeam.removeEntry(victim.getName());
-        hideTeam.addEntry(victim.getName());
+        // Spectator now: nametag stays hidden
+        plugin.getDisplay().hide(victim);
         victim.playerListName(Text.cOrNull(""));
 
         victim.sendMessage(Text.c(""));
@@ -1043,9 +1013,8 @@ public class HSManager {
 
                 giveSpectatorCompass(p);
 
-                // Remove from aliveTeam (no longer alive) and add to hideTeam (spectators visible to hiders)
-                aliveTeam.removeEntry(p.getName());
-                hideTeam.addEntry(p.getName());
+                // Spectator now: nametag stays hidden
+                plugin.getDisplay().hide(p);
                 p.playerListName(Text.cOrNull(""));
 
                 p.sendMessage(Text.c(""));
@@ -1223,9 +1192,8 @@ public class HSManager {
 
         giveSpectatorCompass(p);
 
-        // Remove from aliveTeam (if they were there) and add to hideTeam (spectators visible to hiders)
-        aliveTeam.removeEntry(p.getName());
-        hideTeam.addEntry(p.getName());
+        // Spectator: nametag hidden
+        plugin.getDisplay().hide(p);
         p.playerListName(Text.cOrNull(""));
 
         p.sendMessage(Text.c(""));
@@ -1279,15 +1247,6 @@ public class HSManager {
     public void cleanup() {
         stopGame(CC.s("&7Server shutting down"));
 
-        // Properly unregister the team to prevent duplicates on reload
-        if (hideTeam != null) {
-            try {
-                hideTeam.unregister();
-            } catch (Exception e) {
-                plugin.getLogger().warning("Failed to unregister hideTeam: " + e.getMessage());
-            }
-            hideTeam = null;
-        }
     }
 
     public GameState getState() {

@@ -25,6 +25,7 @@ public class Event extends JavaPlugin implements Listener {
     private DBDManager dbdManager;
     private TournamentManager tournamentManager;
     private EventScoreboardManager scoreboardManager;
+    private CoreDisplay display;
     private boolean hsEnabled;
     private boolean dbdEnabled;
     private boolean tournamentEnabled;
@@ -39,6 +40,10 @@ public class Event extends JavaPlugin implements Listener {
         autoTeleport = getConfig().getBoolean("auto-teleport-on-join", true);
 
         getServer().getPluginManager().registerEvents(this, this);
+
+        // Sidebar, nametags and name tags all go through core (one scoreboard per player).
+        display = new CoreDisplay(this);
+        display.register();
 
         if (hsEnabled) {
             hsManager = new HSManager(this);
@@ -74,6 +79,13 @@ public class Event extends JavaPlugin implements Listener {
         if (scoreboardManager != null) {
             scoreboardManager.cleanup();
         }
+        if (display != null) {
+            display.unregister();
+        }
+    }
+
+    public CoreDisplay getDisplay() {
+        return display;
     }
 
     // Getter methods for managers
@@ -676,6 +688,7 @@ public class Event extends JavaPlugin implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
+        if (display != null) display.forget(p.getUniqueId());
         e.quitMessage(null);
 
         int playerCount = Bukkit.getOnlinePlayers().size() - 1;
@@ -1262,13 +1275,8 @@ public class Event extends JavaPlugin implements Listener {
         // Reset player time (remove custom time)
         p.resetPlayerTime();
 
-        // Reset nametag visibility (remove from hide team if exists)
-        org.bukkit.scoreboard.Scoreboard mainBoard = Bukkit.getScoreboardManager().getMainScoreboard();
-        for (org.bukkit.scoreboard.Team team : mainBoard.getTeams()) {
-            if (team.hasEntry(p.getName())) {
-                team.removeEntry(p.getName());
-            }
-        }
+        // Reset nametag visibility (core draws the nametags)
+        display.show(p);
 
         // Reset swimming pose
         if (p.getPose() == org.bukkit.entity.Pose.SWIMMING) {

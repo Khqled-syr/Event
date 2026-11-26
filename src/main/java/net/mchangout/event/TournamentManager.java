@@ -10,8 +10,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.scoreboard.Scoreboard;
-import org.bukkit.scoreboard.Team;
 
 import java.io.File;
 import java.io.IOException;
@@ -25,8 +23,9 @@ public class TournamentManager {
     private Location redTeamSpawn;
     private Location blueTeamSpawn;
     private Location spectatorSpawn;
-    private final Set<UUID> redTeam = new HashSet<>();
-    private final Set<UUID> blueTeam = new HashSet<>();
+    // Concurrent: core reads them off the main thread when it draws names
+    private final Set<UUID> redTeam = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Set<UUID> blueTeam = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final Set<UUID> redTeamBackup = new HashSet<>();  // Backup to restore after match
     private final Set<UUID> blueTeamBackup = new HashSet<>(); // Backup to restore after match
     private final Set<UUID> spectators = new HashSet<>();
@@ -43,8 +42,6 @@ public class TournamentManager {
     private String winnerTeam = "";
     private String loserTeam = "";
     private final List<ItemStack> kit = new ArrayList<>();
-    private Team redScoreboardTeam;
-    private Team blueScoreboardTeam;
 
     enum GameState {
         LOBBY, COUNTDOWN, RUNNING, ENDED
@@ -135,7 +132,7 @@ public class TournamentManager {
                     redTeam.add(uuid);
                     Player p = Bukkit.getPlayer(uuid);
                     if (p != null) {
-                        redScoreboardTeam.addEntry(p.getName());
+                        plugin.getDisplay().refreshName(p);
                     }
                 } catch (IllegalArgumentException ignored) {}
             }
@@ -150,7 +147,7 @@ public class TournamentManager {
                     blueTeam.add(uuid);
                     Player p = Bukkit.getPlayer(uuid);
                     if (p != null) {
-                        blueScoreboardTeam.addEntry(p.getName());
+                        plugin.getDisplay().refreshName(p);
                     }
                 } catch (IllegalArgumentException ignored) {}
             }
@@ -175,22 +172,20 @@ public class TournamentManager {
         saveTournamentConfig();
     }
 
+    /** Red / blue in front of names (nametag, tab, chat) through core; prefixes from config. */
     private void setupScoreboardTeams() {
-        Scoreboard mainBoard = Bukkit.getScoreboardManager().getMainScoreboard();
-
-        redScoreboardTeam = mainBoard.getTeam("tourney_red");
-        if (redScoreboardTeam == null) {
-            redScoreboardTeam = mainBoard.registerNewTeam("tourney_red");
-        }
-        redScoreboardTeam.prefix(Text.c(CC.s("&c&lR &c")));
-        redScoreboardTeam.color(net.kyori.adventure.text.format.NamedTextColor.RED);
-
-        blueScoreboardTeam = mainBoard.getTeam("tourney_blue");
-        if (blueScoreboardTeam == null) {
-            blueScoreboardTeam = mainBoard.registerNewTeam("tourney_blue");
-        }
-        blueScoreboardTeam.prefix(Text.c(CC.s("&9&lB &9")));
-        blueScoreboardTeam.color(net.kyori.adventure.text.format.NamedTextColor.BLUE);
+        plugin.getDisplay().addStyle(player -> {
+            UUID id = player.getUniqueId();
+            if (redTeam.contains(id)) {
+                return new CoreDisplay.Style(plugin.getConfig().getString("tournament.red-prefix", "&c&lR &c"),
+                        net.kyori.adventure.text.format.NamedTextColor.RED);
+            }
+            if (blueTeam.contains(id)) {
+                return new CoreDisplay.Style(plugin.getConfig().getString("tournament.blue-prefix", "&9&lB &9"),
+                        net.kyori.adventure.text.format.NamedTextColor.BLUE);
+            }
+            return null;
+        });
     }
 
     public void setSpawn(Player player) {
@@ -323,7 +318,7 @@ public class TournamentManager {
             Player player = Bukkit.getPlayer(args[i]);
             if (player != null) {
                 blueTeam.add(player.getUniqueId());
-                blueScoreboardTeam.addEntry(player.getName());
+                plugin.getDisplay().refreshName(player);
                 player.sendMessage(Text.c(CC.s("&aYou have been added to the &9Blue Team")));
                 blueAdded++;
             } else {
@@ -336,7 +331,7 @@ public class TournamentManager {
             Player player = Bukkit.getPlayer(args[i]);
             if (player != null) {
                 redTeam.add(player.getUniqueId());
-                redScoreboardTeam.addEntry(player.getName());
+                plugin.getDisplay().refreshName(player);
                 player.sendMessage(Text.c(CC.s("&aYou have been added to the &cRed Team")));
                 redAdded++;
             } else {
@@ -351,21 +346,9 @@ public class TournamentManager {
     }
 
     private void clearAllTeams() {
-        // Clear team sets
-        for (UUID uuid : redTeam) {
-            Player player = Bukkit.getPlayer(uuid);
-            if (player != null) {
-                redScoreboardTeam.removeEntry(player.getName());
-            }
-        }
-        for (UUID uuid : blueTeam) {
-            Player player = Bukkit.getPlayer(uuid);
-            if (player != null) {
-                blueScoreboardTeam.removeEntry(player.getName());
-            }
-        }
         redTeam.clear();
         blueTeam.clear();
+        plugin.getDisplay().refreshNames();
     }
 
     public void start(CommandSender sender) {
@@ -898,13 +881,6 @@ public class TournamentManager {
             countdownTask = null;
         }
 
-        // Unregister teams
-        if (redScoreboardTeam != null) {
-            redScoreboardTeam.unregister();
-        }
-        if (blueScoreboardTeam != null) {
-            blueScoreboardTeam.unregister();
-        }
     }
 
     // Getters for PlaceholderAPI

@@ -1,23 +1,23 @@
 package net.mchangout.event;
 
-import me.khqled.core.utils.CC;
-import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import me.clip.placeholderapi.PlaceholderAPI;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.scoreboard.*;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 
+/**
+ * Event's sidebar: which board (tournament, DBD killer/survivor/spectator, hide and seek, lobby)
+ * and its lines come from config.yml. Core draws it (core's ScoreboardAPI), so it never fights
+ * core's own scoreboard; when Event has no board for a player, core's normal one shows.
+ */
 public class EventScoreboardManager {
 
     private final Event plugin;
     private BukkitTask updateTask;
     private final boolean enabled;
-    private final Map<UUID, List<String>> playerScoreEntries = new HashMap<>();
 
     public EventScoreboardManager(Event plugin) {
         this.plugin = plugin;
@@ -88,128 +88,29 @@ public class EventScoreboardManager {
         } else if (hsActive) {
             title = plugin.getConfig().getString("hideandseek.scoreboard.title", "&e&lHIDE AND SEEK");
             lines = plugin.getConfig().getStringList("hideandseek.scoreboard.lines");
+        } else if (!plugin.getConfig().getBoolean("scoreboard.lobby-board", true)) {
+            // No event running and the lobby board is off: core's own board shows
+            plugin.getDisplay().sidebar(player, null, null);
+            return;
         } else {
             title = plugin.getConfig().getString("deadbydaylight.scoreboard-lobby.title", "&6&lEVENT LOBBY");
             lines = plugin.getConfig().getStringList("deadbydaylight.scoreboard-lobby.lines");
         }
 
-        // Process title
-        // Colour codes in the title are parsed by Text.c() when it is applied below.
-        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
-            title = PlaceholderAPI.setPlaceholders(player, title);
-        }
+        boolean papi = Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null;
+        boolean hideEmpty = dbdActive && plugin.getConfig().getBoolean("deadbydaylight.scoreboard-spectator.hide-empty-lines", true);
 
-        // Get player's current scoreboard
-        Scoreboard scoreboard = player.getScoreboard();
-
-        // Get or create sidebar objective (clean up duplicates if found)
-        Objective objective = scoreboard.getObjective("event_sidebar");
-        if (objective == null) {
-            objective = scoreboard.registerNewObjective("event_sidebar", Criteria.DUMMY, Text.c(title));
-        } else {
-            objective.displayName(Text.c(title));
-        }
-        objective.setDisplaySlot(DisplaySlot.SIDEBAR);
-
-        // Process lines - translate colors and apply PlaceholderAPI
-        List<String> processedLines = new ArrayList<>();
+        // Placeholders filled here, on the main thread (Event's placeholders read game state).
+        // Core draws the board: & colours, hex and MiniMessage all work.
+        List<String> processedLines = new ArrayList<>(lines.size());
         for (String line : lines) {
-            // Store original line to check if it was intentionally empty
-            String originalLine = line;
-
-            // Translate color codes
-            line = CC.s(line);
-
-            // Apply PlaceholderAPI
-            if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
-                line = PlaceholderAPI.setPlaceholders(player, line);
-            }
-
-            // Only skip lines that became empty due to placeholder processing
-            // Don't skip lines that were intentionally empty in config
-            boolean wasOriginallyEmpty = originalLine.trim().isEmpty();
-            boolean isNowEmpty = line.trim().isEmpty();
-
-            if (isNowEmpty && !wasOriginallyEmpty) {
-                // Line became empty after placeholder processing
-                boolean hideEmpty = plugin.getConfig().getBoolean("deadbydaylight.scoreboard-spectator.hide-empty-lines", true);
-                if (hideEmpty && dbdActive) {
-                    continue;
-                }
-            }
-
-            processedLines.add(line);
+            String filled = papi ? PlaceholderAPI.setPlaceholders(player, line) : line;
+            // Lines that became empty only because a placeholder had nothing to show are left out
+            if (hideEmpty && filled.trim().isEmpty() && !line.trim().isEmpty()) continue;
+            processedLines.add(filled);
         }
-
-        // Update scoreboard lines efficiently
-        updateScoreboardLines(objective, processedLines, player.getUniqueId());
-    }
-
-    private void updateScoreboardLines(@NotNull Objective obj, List<String> newLines, UUID id) {
-        Scoreboard board = obj.getScoreboard();
-        List<String> current = playerScoreEntries.get(id);
-
-        if (current == null || current.size() != newLines.size()) {
-            if (current != null) {
-                current.forEach(Objects.requireNonNull(board)::resetScores);
-            }
-
-            List<String> newEntries = new ArrayList<>();
-            for (int i = 0; i < newLines.size(); i++) {
-                String entry = createUniqueEntry(newLines.get(i), i);
-                Score s = obj.getScore(entry);
-                s.setScore(newLines.size() - i);
-                s.numberFormat(NumberFormat.blank());
-                newEntries.add(entry);
-            }
-            playerScoreEntries.put(id, newEntries);
-            return;
-        }
-
-        List<String> updated = new ArrayList<>(current);
-        for (int i = 0; i < newLines.size(); i++) {
-            String newLine = newLines.get(i);
-            String currentEntry = current.get(i);
-            String currentLine = currentEntry == null ? "" : extractLineFromEntry(currentEntry);
-
-            if (!newLine.equals(currentLine)) {
-                if (currentEntry != null) {
-                    Objects.requireNonNull(board).resetScores(currentEntry);
-                }
-                String newEntry = createUniqueEntry(newLine, i);
-                Score s = obj.getScore(newEntry);
-                s.setScore(newLines.size() - i);
-                s.numberFormat(NumberFormat.blank());
-                updated.set(i, newEntry);
-            } else {
-                Score s = obj.getScore(Objects.requireNonNull(currentEntry));
-                s.setScore(newLines.size() - i);
-            }
-        }
-        playerScoreEntries.put(id, updated);
-    }
-
-    private @NotNull String createUniqueEntry(String line, int pos) {
-        // If line is empty, add a space so it displays properly
-        if (line.trim().isEmpty()) {
-            line = " ";
-        }
-
-        String unique = line;
-        // Add uniqueness prefix to all positions to ensure no conflicts
-        if (pos >= 0) {
-            unique = "§r".repeat(Math.min(pos, 10)) + line;
-        }
-        // Minecraft scoreboards support up to 64 characters
-        if (unique.length() > 64) {
-            unique = unique.substring(0, 61) + "...";
-        }
-        return unique;
-    }
-
-    private String extractLineFromEntry(String entry) {
-        // Remove the leading §r characters used for uniqueness
-        return entry.replaceFirst("^(§r)+", "");
+        if (papi) title = PlaceholderAPI.setPlaceholders(player, title);
+        plugin.getDisplay().sidebar(player, title, processedLines);
     }
 
     public void cleanup() {
@@ -217,34 +118,6 @@ public class EventScoreboardManager {
             updateTask.cancel();
             updateTask = null;
         }
-
-        // Remove sidebar objective from all players and clear their entries
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            Scoreboard scoreboard = player.getScoreboard();
-            Objective objective = scoreboard.getObjective("event_sidebar");
-            if (objective != null) {
-                // Clear all scores before unregistering to prevent ghost entries
-                for (String entry : scoreboard.getEntries()) {
-                    if (entry.startsWith("§r")) { // Our unique prefix
-                        scoreboard.resetScores(entry);
-                    }
-                }
-                objective.unregister();
-            }
-        }
-
-        // Also check main scoreboard for any leftover objectives
-        ScoreboardManager manager = Bukkit.getScoreboardManager();
-        if (manager != null) {
-            Scoreboard mainBoard = manager.getMainScoreboard();
-            Objective mainObjective = mainBoard.getObjective("event_sidebar");
-            if (mainObjective != null) {
-                mainObjective.unregister();
-            }
-        }
-
-        // Clear tracking
-        playerScoreEntries.clear();
+        for (Player player : Bukkit.getOnlinePlayers()) plugin.getDisplay().sidebar(player, null, null);
     }
 }
-

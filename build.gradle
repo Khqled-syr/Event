@@ -5,7 +5,14 @@ plugins {
 }
 
 group = 'net.mchangout'
-version = '1.0'
+// Same version as core: read from ../core/build.gradle, so bumping core bumps this plugin too
+// (and it compiles against that core). Falls back if core isn't next to this project.
+def coreBuildFile = file('../core/build.gradle')
+def coreVersion = coreBuildFile.exists()
+        ? ((coreBuildFile.text =~ /(?m)^version\s*=\s*'([^']+)'/).with { it.find() ? it.group(1) : null })
+        : null
+coreVersion = coreVersion ?: '3.1.16'
+version = coreVersion
 
 repositories {
     mavenLocal()
@@ -24,7 +31,7 @@ dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.257-stable")
     compileOnly("me.clip:placeholderapi:2.12.3")
 
-    compileOnly "me.khqled:core:3.1.15"
+    compileOnly "me.khqled:core:${coreVersion}"
 }
 
 tasks {

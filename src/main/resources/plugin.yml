@@ -1,5 +1,5 @@
 name: Event
-version: '1.0'
+version: '${version}'
 main: net.mchangout.event.Event
 api-version: '26.3'
 authors: [ "Levaii (Discord: levqii)" ]

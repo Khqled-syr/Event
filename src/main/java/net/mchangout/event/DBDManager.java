@@ -11,9 +11,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.scoreboard.Scoreboard;
-import org.bukkit.scoreboard.ScoreboardManager;
-import org.bukkit.scoreboard.Team;
 
 import java.util.*;
 
@@ -49,7 +46,6 @@ public class DBDManager {
     private int killerFreezeTime;
     private boolean hideNameTags;
     private boolean killerFrozen;
-    private Team hideTeam;
     private Location exitPortalPos1;
     private Location exitPortalPos2;
     private ArmorStand exitPortalHologram;
@@ -121,93 +117,29 @@ public class DBDManager {
         loadGenerators();
     }
 
+    /**
+     * Nametags go through core: during a round the killer can't see survivors' names (until
+     * they hit one) and survivors can't see the killer's (deadbydaylight.hide-nametags).
+     */
     private void setupTeam() {
-        ScoreboardManager manager = Bukkit.getScoreboardManager();
-        if (manager == null) return;
-        Scoreboard scoreboard = manager.getMainScoreboard();
-
-        // Clean up existing team first to prevent duplicates on reload
-        Team existingTeam = scoreboard.getTeam("dbd_hide");
-        if (existingTeam != null) {
-            existingTeam.unregister();
-        }
-
-        hideTeam = scoreboard.registerNewTeam("dbd_hide");
-        hideTeam.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
-        hideTeam.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
+        plugin.getDisplay().addRule(this::nametagHidden);
     }
 
+    private boolean nametagHidden(Player viewer, Player target) {
+        if (state != GameState.RUNNING || killer == null || !hideNameTags) return false;
+        UUID v = viewer.getUniqueId();
+        UUID t = target.getUniqueId();
+        if (v.equals(killer)) return survivors.contains(t) && !hitSurvivors.contains(t);
+        return survivors.contains(v) && t.equals(killer);
+    }
+
+    /** Health tags start empty; names redrawn with the round's visibility rules. */
     private void setupHealthObjective() {
-        ScoreboardManager manager = Bukkit.getScoreboardManager();
-        if (manager == null) return;
-
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            Scoreboard scoreboard = manager.getNewScoreboard();
-
-            org.bukkit.scoreboard.Objective healthObj = scoreboard.registerNewObjective("dbd_health", org.bukkit.scoreboard.Criteria.DUMMY, net.kyori.adventure.text.Component.text("❤").color(net.kyori.adventure.text.format.NamedTextColor.RED));
-            healthObj.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME);
-
-            // Only show HP for survivors that were recently hit
-            for (UUID survivorId : survivors) {
-                Player survivor = Bukkit.getPlayer(survivorId);
-                if (survivor != null && hitSurvivors.contains(survivorId)) {
-                    int health = survivorHealth.getOrDefault(survivorId, survivorMaxHealth);
-                    healthObj.getScore(survivor.getName()).setScore(health);
-                }
-            }
-
-            if (killer != null && p.getUniqueId().equals(killer)) {
-                Team hiddenTeam = scoreboard.registerNewTeam("hidden_survivors");
-                hiddenTeam.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
-
-                for (UUID survivorId : survivors) {
-                    Player survivor = Bukkit.getPlayer(survivorId);
-                    if (survivor != null) {
-                        if (!hitSurvivors.contains(survivorId)) {
-                            hiddenTeam.addEntry(survivor.getName());
-                        }
-                    }
-                }
-            } else if (survivors.contains(p.getUniqueId())) {
-                Team hiddenKillerTeam = scoreboard.registerNewTeam("hidden_killer");
-                hiddenKillerTeam.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
-
-                Player killerPlayer = Bukkit.getPlayer(killer);
-                if (killerPlayer != null) {
-                    hiddenKillerTeam.addEntry(killerPlayer.getName());
-                }
-            }
-
-            p.setScoreboard(scoreboard);
-        }
+        plugin.getDisplay().refreshNames();
     }
 
     private void updateKillerScoreboard() {
-        if (killer == null) return;
-        Player killerPlayer = Bukkit.getPlayer(killer);
-        if (killerPlayer == null) return;
-
-        Scoreboard scoreboard = killerPlayer.getScoreboard();
-        if (scoreboard == null) return;
-
-        Team hiddenTeam = scoreboard.getTeam("hidden_survivors");
-        if (hiddenTeam == null) {
-            hiddenTeam = scoreboard.registerNewTeam("hidden_survivors");
-            hiddenTeam.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
-        }
-
-        for (UUID survivorId : survivors) {
-            Player survivor = Bukkit.getPlayer(survivorId);
-            if (survivor != null) {
-                if (hitSurvivors.contains(survivorId)) {
-                    hiddenTeam.removeEntry(survivor.getName());
-                } else {
-                    if (!hiddenTeam.hasEntry(survivor.getName())) {
-                        hiddenTeam.addEntry(survivor.getName());
-                    }
-                }
-            }
-        }
+        plugin.getDisplay().refreshNames();
     }
 
     private Location loadLocation(String path) {
@@ -689,9 +621,6 @@ public class DBDManager {
             // Set night time for darkness (no blindness - too heavy)
             p.setPlayerTime(18000, false);
 
-            if (hideNameTags && hideTeam != null) {
-                hideTeam.addEntry(p.getName());
-            }
         }
 
         killerPlayer.getInventory().addItem(new ItemStack(Material.IRON_SWORD));
@@ -701,10 +630,6 @@ public class DBDManager {
         killerPlayer.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS, killerFreezeTime * 20, 0, false, false));
         killerPlayer.sendMessage(Text.c("&7" + "You are frozen for " + killerFreezeTime + " seconds! Survivors are hiding..."));
 
-        // Hide killer nametag too
-        if (hideNameTags && hideTeam != null) {
-            hideTeam.addEntry(killerPlayer.getName());
-        }
 
         new BukkitRunnable() {
             int timeLeft = killerFreezeTime;
@@ -983,10 +908,7 @@ public class DBDManager {
         }
 
         for (Player p : Bukkit.getOnlinePlayers()) {
-            ScoreboardManager manager = Bukkit.getScoreboardManager();
-            if (manager != null) {
-                p.setScoreboard(manager.getMainScoreboard());
-            }
+            plugin.getDisplay().suffix(p, null);
 
             p.setGameMode(GameMode.ADVENTURE);
             p.getInventory().clear();
@@ -1005,9 +927,7 @@ public class DBDManager {
 
             p.getActivePotionEffects().forEach(effect -> p.removePotionEffect(effect.getType()));
 
-            if (hideTeam != null) {
-                hideTeam.removeEntry(p.getName());
-            }
+            plugin.getDisplay().show(p);
 
             p.playerListName(Text.cOrNull("&e" + p.getName()));
 
@@ -1419,74 +1339,15 @@ public class DBDManager {
         }
     }
 
+    /** "❤ 3" after the survivor's name; the killer only sees the name while recently hit. */
     private void updateHealthDisplay(Player player, int health) {
-        UUID victimId = player.getUniqueId();
-
-        // Only show health to killer if recently hit
-        Player killerPlayer = Bukkit.getPlayer(killer);
-        if (killerPlayer != null) {
-            Scoreboard killerScoreboard = killerPlayer.getScoreboard();
-            if (killerScoreboard != null) {
-                org.bukkit.scoreboard.Objective healthObj = killerScoreboard.getObjective("dbd_health");
-                if (healthObj != null) {
-                    // Only show if killer recently hit this survivor
-                    if (hitSurvivors.contains(victimId)) {
-                        healthObj.getScore(player.getName()).setScore(health);
-
-                        // Remove from hidden team to show nametag
-                        Team hiddenTeam = killerScoreboard.getTeam("hidden_survivors");
-                        if (hiddenTeam != null && hiddenTeam.hasEntry(player.getName())) {
-                            hiddenTeam.removeEntry(player.getName());
-                        }
-                    }
-                }
-            }
-        }
-
-        // Show to other survivors
-        for (UUID sId : survivors) {
-            if (sId.equals(victimId)) continue; // Skip the victim themselves
-
-            Player survivor = Bukkit.getPlayer(sId);
-            if (survivor != null) {
-                Scoreboard scoreboard = survivor.getScoreboard();
-                if (scoreboard != null) {
-                    org.bukkit.scoreboard.Objective healthObj = scoreboard.getObjective("dbd_health");
-                    if (healthObj != null) {
-                        healthObj.getScore(player.getName()).setScore(health);
-                    }
-                }
-            }
-        }
+        plugin.getDisplay().suffix(player, plugin.getConfig().getString("deadbydaylight.health-tag", " &c❤ {health}")
+                .replace("{health}", String.valueOf(health)));
+        plugin.getDisplay().refreshNames();
     }
 
     private void hideHealthDisplay(UUID survivorId) {
-        Player survivor = Bukkit.getPlayer(survivorId);
-        if (survivor == null) return;
-
-        // Hide from killer's scoreboard
-        Player killerPlayer = Bukkit.getPlayer(killer);
-        if (killerPlayer == null) return;
-
-        Scoreboard killerScoreboard = killerPlayer.getScoreboard();
-        if (killerScoreboard == null) return;
-
-        // Reset the HP score
-        org.bukkit.scoreboard.Objective healthObj = killerScoreboard.getObjective("dbd_health");
-        if (healthObj != null) {
-            killerScoreboard.resetScores(survivor.getName());
-        }
-
-        // Add survivor to hidden team to hide nametag
-        Team hiddenTeam = killerScoreboard.getTeam("hidden_survivors");
-        if (hiddenTeam == null) {
-            hiddenTeam = killerScoreboard.registerNewTeam("hidden_survivors");
-            hiddenTeam.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
-        }
-
-        if (!hiddenTeam.hasEntry(survivor.getName())) {
-            hiddenTeam.addEntry(survivor.getName());
-        }
+        plugin.getDisplay().refreshNames();
     }
 
     private void startActionBar() {
@@ -1938,7 +1799,7 @@ public class DBDManager {
         giveSpectatorCompass(victim);
 
         // Hide their name in tab list
-        hideTeam.addEntry(victim.getName());
+        plugin.getDisplay().hide(victim);
 
         victim.sendMessage(Text.c(""));
         victim.sendMessage(Text.c("&4" + "" + "&l" + "YOU ARE DEAD!"));
@@ -2264,7 +2125,7 @@ public class DBDManager {
             giveSpectatorCompass(player);
 
             // Hide their nametag
-            hideTeam.addEntry(player.getName());
+            plugin.getDisplay().hide(player);
 
             player.sendMessage(Text.c(""));
             player.sendMessage(Text.c("&e" + "Game in progress. You are spectating."));
@@ -2292,7 +2153,7 @@ public class DBDManager {
 
         giveSpectatorCompass(player);
 
-        hideTeam.addEntry(player.getName());
+        plugin.getDisplay().hide(player);
 
         player.sendMessage(Text.c(""));
         player.sendMessage(Text.c("&e" + "Game in progress!"));
@@ -2563,7 +2424,7 @@ public class DBDManager {
         giveSpectatorCompass(player);
 
         // Hide their nametag
-        hideTeam.addEntry(player.getName());
+        plugin.getDisplay().hide(player);
 
         player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
         player.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, player.getLocation(), 50, 1, 1, 1, 0.1);
@@ -2752,48 +2613,9 @@ public class DBDManager {
 
         clearAllMedkits();
 
-        // Clean up all players' scoreboards to prevent duplicates on reload
         for (Player p : Bukkit.getOnlinePlayers()) {
-            Scoreboard playerBoard = p.getScoreboard();
-
-            // Remove temporary teams
-            Team hiddenSurvivors = playerBoard.getTeam("hidden_survivors");
-            if (hiddenSurvivors != null) {
-                try {
-                    hiddenSurvivors.unregister();
-                } catch (Exception e) {
-                    // Ignore
-                }
-            }
-
-            Team hiddenKiller = playerBoard.getTeam("hidden_killer");
-            if (hiddenKiller != null) {
-                try {
-                    hiddenKiller.unregister();
-                } catch (Exception e) {
-                    // Ignore
-                }
-            }
-
-            // Remove health objective
-            org.bukkit.scoreboard.Objective healthObj = playerBoard.getObjective("dbd_health");
-            if (healthObj != null) {
-                try {
-                    healthObj.unregister();
-                } catch (Exception e) {
-                    // Ignore
-                }
-            }
-        }
-
-        // Properly unregister the main hideTeam to prevent duplicates on reload
-        if (hideTeam != null) {
-            try {
-                hideTeam.unregister();
-            } catch (Exception e) {
-                plugin.getLogger().warning("Failed to unregister hideTeam: " + e.getMessage());
-            }
-            hideTeam = null;
+            plugin.getDisplay().suffix(p, null);
+            plugin.getDisplay().show(p);
         }
     }
 

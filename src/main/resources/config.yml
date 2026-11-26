@@ -6,9 +6,12 @@ auto-teleport-on-join: true
 # ========================================
 # SCOREBOARD SETTINGS
 # ========================================
+# The sidebar is drawn by core (one scoreboard per player, nothing fights core's own).
+# The boards and their lines are under tournament / deadbydaylight / hideandseek below.
 scoreboard:
-  enabled: true
-  update-interval: 20 # Update every second (20 ticks)
+  enabled: true        # false = Event shows no sidebar; core's own board shows instead
+  update-interval: 20  # how often the lines are refreshed (ticks)
+  lobby-board: true    # no event running: true = Event's lobby board, false = core's own board
 
 # ========================================
 # DEAD BY DAYLIGHT
@@ -22,7 +25,11 @@ deadbydaylight:
   killer-freeze-time: 3
   generator-repair-time: 5
   generators-required: 1
+  # true = during a round the killer can't see survivors' names (until hitting one)
+  # and survivors can't see the killer's. Drawn by core.
   hide-nametags: true
+  # After a survivor's name above the head once they took a hit ({health} = hits left)
+  health-tag: " &c❤ {health}"
 
   # Medkit Settings
   max-medkits: 5
@@ -144,6 +151,9 @@ hideandseek:
 # ========================================
 tournament:
   enabled: true
+  # In front of team members' names (nametag, tab and chat, drawn by core)
+  red-prefix: "&c&lR &c"
+  blue-prefix: "&9&lB &9"
   team-size: 1
   countdown: 5
   match-duration: 300
