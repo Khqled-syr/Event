@@ -1,14 +1,17 @@
 name: Event
 version: '${version}'
-main: net.mchangout.event.Event
+main: me.khqled.event.Event
 api-version: '26.3'
 authors: [ "Levaii (Discord: levqii)" ]
-description: Core plugin!
-website: mchangout.net
+description: Events on core - Dead by Daylight, Hide and Seek and Duels, set up from one menu, with stats.
 depend: [core]
 softdepend: [PlaceholderAPI]
 
 commands:
+  event:
+    description: Event menu (admins), your stats and leaderboards
+    usage: /event [stats [player]|top|on <game>|off <game>|reload]
+    aliases: [events]
   hs:
     description: Hide and Seek commands
     usage: /hs
@@ -17,21 +20,28 @@ commands:
     description: Dead by Daylight commands
     usage: /dbd
     permission: event.dbd
-  tournament:
-    description: Tournament commands
-    usage: /tournament
-    permission: event.tournament
-    aliases: [tourney]
+  duel:
+    description: Duel commands
+    usage: /duel
+    permission: event.duel
+    aliases: [duels]
 
 permissions:
+  event.admin:
+    description: Opens the Event setup menu (/event) and reloads the config
+    default: op
+    children:
+      event.hs: true
+      event.dbd: true
+      event.duel: true
   event.hs:
     description: Allows use of Hide and Seek commands
     default: op
   event.dbd:
     description: Allows use of Dead by Daylight commands
     default: op
-  event.tournament:
-    description: Allows use of Tournament commands
+  event.duel:
+    description: Allows use of Duel commands
     default: op
   event.build:
     description: Allows building in creative mode

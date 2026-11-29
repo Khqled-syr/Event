@@ -1,6 +1,5 @@
-package net.mchangout.event;
+package me.khqled.event;
 
-import me.khqled.core.utils.CC;
 import org.bukkit.*;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -23,23 +22,35 @@ public class Event extends JavaPlugin implements Listener {
 
     private HSManager hsManager;
     private DBDManager dbdManager;
-    private TournamentManager tournamentManager;
+    private DuelManager duelManager;
     private EventScoreboardManager scoreboardManager;
     private CoreDisplay display;
     private boolean hsEnabled;
     private boolean dbdEnabled;
-    private boolean tournamentEnabled;
+    private boolean duelEnabled;
     private boolean autoTeleport;
+    private me.khqled.event.stats.EventStats stats;
+    private Spectators spectators;
+    private GameRules rules;
+    private me.khqled.event.gui.EventMenu menu;
+    private me.khqled.event.gui.StatsMenu statsMenu;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        migrateConfig();
+        // New options (stats storage, join messages, lobby sidebar...) added to older config.yml files.
+        getConfig().options().copyDefaults(true);
+        saveConfig();
         hsEnabled = getConfig().getBoolean("hideandseek.enabled", true);
         dbdEnabled = getConfig().getBoolean("deadbydaylight.enabled", true);
-        tournamentEnabled = getConfig().getBoolean("tournament.enabled", true);
-        autoTeleport = getConfig().getBoolean("auto-teleport-on-join", true);
+        duelEnabled = getConfig().getBoolean("duel.enabled", true);
+        autoTeleport = true; // players joining always go to the lobby spawn (when one is set)
 
         getServer().getPluginManager().registerEvents(this, this);
+        spectators = new Spectators(this);
+        rules = new GameRules(this);
+        rules.start();
 
         // Sidebar, nametags and name tags all go through core (one scoreboard per player).
         display = new CoreDisplay(this);
@@ -51,8 +62,8 @@ public class Event extends JavaPlugin implements Listener {
         if (dbdEnabled) {
             dbdManager = new DBDManager(this);
         }
-        if (tournamentEnabled) {
-            tournamentManager = new TournamentManager(this);
+        if (duelEnabled) {
+            duelManager = new DuelManager(this);
         }
 
         // Register PlaceholderAPI expansion
@@ -63,18 +74,349 @@ public class Event extends JavaPlugin implements Listener {
 
         // Initialize scoreboard manager
         scoreboardManager = new EventScoreboardManager(this);
+
+        // Stats (SQLite / MariaDB / MongoDB), shown in core's /profile too
+        if (getConfig().getBoolean("stats.enabled", true)) {
+            stats = new me.khqled.event.stats.EventStats(this);
+            stats.start();
+        }
+
+        menu = new me.khqled.event.gui.EventMenu(this);
+        statsMenu = new me.khqled.event.gui.StatsMenu(this);
+        registerModules();
+        PlaceholderList.register(this); // shown in /core -> Admin -> Placeholders
+        try {
+            // %core_displayname% shows the game colour while someone is in a round or a duel team
+            me.khqled.core.api.CoreAPI.getInstance().getColorAPI().registerGameColor(this, this::gameColor);
+        } catch (Throwable ex) {
+            getLogger().warning("This core is too old for game name colours: " + ex.getMessage());
+        }
+    }
+
+    // ---- games on / off ----------------------------------------------------------------------------
+
+    public boolean isGameEnabled(Game game) {
+        return switch (game) {
+            case DBD -> dbdEnabled;
+            case HS -> hsEnabled;
+            case DUEL -> duelEnabled;
+        };
+    }
+
+    /**
+     * Turns a game on or off right away (saved in config.yml): off ends a running round, removes
+     * what it placed (holograms, medkits, team prefixes) and takes it off the sidebar.
+     */
+    public void setGameEnabled(Game game, boolean on) {
+        if (isGameEnabled(game) == on) return;
+        getConfig().set(game.path + ".enabled", on);
+        saveConfig();
+        switch (game) {
+            case DBD -> {
+                if (on) {
+                    dbdManager = new DBDManager(this);
+                } else if (dbdManager != null) {
+                    dbdManager.dispose();
+                    dbdManager = null;
+                }
+                dbdEnabled = on;
+            }
+            case HS -> {
+                if (on) {
+                    hsManager = new HSManager(this);
+                } else if (hsManager != null) {
+                    hsManager.cleanup();
+                    hsManager = null;
+                }
+                hsEnabled = on;
+            }
+            case DUEL -> {
+                if (on) {
+                    duelManager = new DuelManager(this);
+                } else if (duelManager != null) {
+                    duelManager.dispose();
+                    duelManager = null;
+                }
+                duelEnabled = on;
+            }
+        }
+        getLogger().info(game.display + " turned " + (on ? "on" : "off") + ".");
+    }
+
+    public java.util.List<Game> enabledGames() {
+        java.util.List<Game> list = new java.util.ArrayList<>();
+        for (Game g : Game.values()) if (isGameEnabled(g)) list.add(g);
+        return list;
+    }
+
+    /** "Waiting", "Starting" or "Live" for the sidebar and menus. */
+    public String gameStatus(Game game) {
+        switch (game) {
+            case DBD -> {
+                if (dbdManager == null) return "&cOff";
+                if (dbdManager.isRunning()) return "&aLive";
+                return dbdManager.getState() == DBDManager.GameState.COUNTDOWN ? "&eStarting" : "&7Waiting";
+            }
+            case HS -> {
+                if (hsManager == null) return "&cOff";
+                return switch (hsManager.getState()) {
+                    case LOBBY -> "&7Waiting";
+                    case COUNTDOWN -> "&eStarting";
+                    default -> "&aLive";
+                };
+            }
+            default -> {
+                if (duelManager == null) return "&cOff";
+                if (duelManager.isInCountdown()) return "&eStarting";
+                return duelManager.isRunning() ? "&aLive" : "&7Waiting";
+            }
+        }
+    }
+
+    public boolean isAutoTeleport() {
+        return autoTeleport;
+    }
+
+    /** config.yml read again and every game's settings applied (games turned on/off as set). */
+    public void reloadAll() {
+        reloadConfig();
+        migrateConfig();
+        for (Game g : Game.values()) setGameEnabled(g, getConfig().getBoolean(g.path + ".enabled", true));
+        if (hsManager != null) hsManager.reloadSettings();
+        if (dbdManager != null) dbdManager.reloadSettings();
+    }
+
+    public Spectators getSpectators() {
+        return spectators;
+    }
+
+    public GameRules getRules() {
+        return rules;
+    }
+
+    /** True while {@code id} plays a round (not watching): killer/survivor, seeker/hider, fighter. */
+    public boolean isPlaying(java.util.UUID id) {
+        return playingGame(id) != null;
+    }
+
+    /** The game {@code id} is playing a round of right now (not watching), or null. */
+    public Game playingGame(java.util.UUID id) {
+        if (dbdManager != null && dbdManager.isRunning() && !dbdManager.isSpectator(id)
+                && (dbdManager.isKiller(id) || dbdManager.isSurvivor(id))) return Game.DBD;
+        if (hsManager != null && hsManager.isRunning() && !hsManager.isSpectator(id)
+                && (hsManager.isSeeker(id) || hsManager.isHider(id))) return Game.HS;
+        if (duelManager != null && duelManager.isRunning()
+                && duelManager.isInMatch(id) && !duelManager.isSpectator(id)) return Game.DUEL;
+        return null;
+    }
+
+    /** Where someone who isn't playing belongs: a game's lobby spawn, else {@code world}'s spawn. */
+    public Location lobbyLocation(org.bukkit.World world) {
+        if (duelManager != null && duelManager.getSpawn() != null) return duelManager.getSpawn();
+        if (dbdManager != null && dbdManager.getSpawn() != null) return dbdManager.getSpawn();
+        if (hsManager != null && hsManager.getSpawn() != null) return hsManager.getSpawn();
+        return world.getSpawnLocation();
+    }
+
+    /**
+     * The colour of a player's name for their game (shown by %core_displayname% and
+     * %event_playername%): duel team red / blue, the killer red, survivors / hiders yellow,
+     * seekers red, escaped green, players out of the round grey. Null = their normal core colour.
+     */
+    public String gameColor(Player p) {
+        java.util.UUID id = p.getUniqueId();
+        if (duelManager != null) {
+            if (duelManager.isRunning() && duelManager.wasInMatch(id) && duelManager.isSpectator(id)) return "&7&o";
+            if (duelManager.isRedTeam(id)) return "&c";
+            if (duelManager.isBlueTeam(id)) return "&9";
+        }
+        if (dbdManager != null && dbdManager.isRunning()) {
+            if (dbdManager.hasEscaped(id)) return "&a";
+            if (dbdManager.isKiller(id)) return "&c";
+            if (dbdManager.isSurvivor(id)) return "&e";
+            if (dbdManager.wasInRound(id)) return "&7&o";
+        }
+        if (hsManager != null && hsManager.isRunning()) {
+            if (hsManager.isSeeker(id)) return "&c";
+            if (hsManager.isHider(id)) return "&e";
+            if (hsManager.wasInRound(id)) return "&7&o";
+        }
+        return null;
+    }
+
+    /** Gives a player's tablist name back to core (its format, e.g. %core_displayname%). */
+    public static void restoreTabName(Player p) {
+        try {
+            me.khqled.core.api.CoreAPI.getInstance().getTablistAPI().refreshName(p);
+        } catch (Throwable ex) {
+            p.playerListName(null);
+        }
+    }
+
+    /** Spectator mode that can always fly (without flight a spectator falls through the world). */
+    public static void spectate(Player p) {
+        p.setGameMode(GameMode.SPECTATOR);
+        p.setAllowFlight(true);
+        p.setFlying(true);
+    }
+
+    public me.khqled.event.stats.EventStats getStats() {
+        return stats;
+    }
+
+    public me.khqled.event.gui.EventMenu getMenu() {
+        return menu;
+    }
+
+    public me.khqled.event.gui.StatsMenu getStatsMenu() {
+        return statsMenu;
+    }
+
+    /** Event's toggles in core's menu: /core -> Admin -> Modules -> Event. */
+    private void registerModules() {
+        try {
+            var api = me.khqled.core.api.CoreAPI.getInstance().getModulesAPI();
+            for (Game g : Game.values()) {
+                api.register(this, g.path, "Games", g.display, g.icon,
+                        "The " + g.display + " event. Off ends a running round and hides it from the sidebar.",
+                        () -> isGameEnabled(g), on -> setGameEnabled(g, on));
+            }
+            flag(api, "join-messages", "Lobby", "Join / Quit Messages", Material.NAME_TAG,
+                    "Announce players joining and leaving.", "join-messages");
+        } catch (Throwable ex) {
+            getLogger().warning("Could not add Event's modules to core: " + ex.getMessage());
+        }
+    }
+
+    private void flag(me.khqled.core.api.ModulesAPI api, String id, String category, String name, Material icon,
+                      String description, String path) {
+        api.register(this, id, category, name, icon, description,
+                () -> getConfig().getBoolean(path, true), on -> {
+                    getConfig().set(path, on);
+                    saveConfig();
+                });
+    }
+
+    /** "Tournament" is now "Duel": its config section, tournament.yml and placeholders move over. */
+    private void migrateTournamentToDuel(org.bukkit.configuration.file.FileConfiguration config) {
+        java.io.File oldFile = new java.io.File(getDataFolder(), "tournament.yml");
+        java.io.File newFile = new java.io.File(getDataFolder(), "duel.yml");
+        if (oldFile.exists() && !newFile.exists() && oldFile.renameTo(newFile)) {
+            getLogger().info("tournament.yml renamed to duel.yml (Tournament is now called Duel).");
+        }
+        boolean changed = false;
+        var old = config.getConfigurationSection("tournament");
+        if (old != null && !config.contains("duel", true)) {
+            for (var entry : old.getValues(true).entrySet()) {
+                if (entry.getValue() instanceof org.bukkit.configuration.ConfigurationSection) continue;
+                config.set("duel." + entry.getKey(), renamePlaceholders(entry.getValue()));
+            }
+            config.set("tournament", null);
+            changed = true;
+            getLogger().info("Config section 'tournament' moved to 'duel' (Tournament is now called Duel).");
+        }
+        // Other boards that show tournament placeholders
+        for (String path : new String[]{"scoreboard.lobby.lines", "deadbydaylight.scoreboard-spectator.lines"}) {
+            if (!config.contains(path, true)) continue;
+            Object value = config.get(path);
+            Object renamed = renamePlaceholders(value);
+            if (!renamed.equals(value)) {
+                config.set(path, renamed);
+                changed = true;
+            }
+        }
+        if (changed) saveConfig();
+    }
+
+    /** The old hard-coded "mchangout.net" on the boards becomes core's network address (Branding). */
+    private void migrateServerAddress(org.bukkit.configuration.file.FileConfiguration config) {
+        boolean changed = false;
+        for (String path : config.getKeys(true)) {
+            if (!config.contains(path, true)) continue;
+            Object value = config.get(path);
+            if (value instanceof java.util.List<?> list) {
+                java.util.List<Object> out = new java.util.ArrayList<>(list.size());
+                boolean hit = false;
+                for (Object o : list) {
+                    if (o instanceof String str && str.contains("mchangout.net")) {
+                        out.add(str.replace("mchangout.net", "%core_brand_ip%"));
+                        hit = true;
+                    } else {
+                        out.add(o);
+                    }
+                }
+                if (hit) {
+                    config.set(path, out);
+                    changed = true;
+                }
+            } else if (value instanceof String str && str.contains("mchangout.net")) {
+                config.set(path, str.replace("mchangout.net", "%core_brand_ip%"));
+                changed = true;
+            }
+        }
+        if (changed) {
+            saveConfig();
+            getLogger().info("Replaced 'mchangout.net' on the boards with %core_brand_ip% (set it in /core -> Admin -> Branding).");
+        }
+    }
+
+    private static Object renamePlaceholders(Object value) {
+        if (value instanceof String s) return s.replace("%event_tournament_", "%event_duel_").replace("TOURNAMENT", "DUEL");
+        if (value instanceof java.util.List<?> list) {
+            java.util.List<Object> out = new java.util.ArrayList<>(list.size());
+            for (Object o : list) out.add(renamePlaceholders(o));
+            return out;
+        }
+        return value;
+    }
+
+    /**
+     * Old configs listed the three games by hand on the lobby sidebar (and titled it "Dead by
+     * Daylight"): moved to scoreboard.lobby with a {games} line that only lists games that are on.
+     */
+    private void migrateConfig() {
+        var config = getConfig();
+        migrateTournamentToDuel(config);
+        migrateServerAddress(config);
+        if (config.contains("scoreboard.lobby", true) || !config.contains("deadbydaylight.scoreboard-lobby", true)) return;
+        String title = config.getString("deadbydaylight.scoreboard-lobby.title", "&6&lEVENTS");
+        if (Text.plain(Text.c(title)).equalsIgnoreCase("Dead by Daylight")) title = "&6&lEVENTS";
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        boolean placed = false;
+        for (String line : config.getStringList("deadbydaylight.scoreboard-lobby.lines")) {
+            String plain = Text.plain(Text.c(line)).replace("\u2022", "").trim();
+            if (plain.equalsIgnoreCase("Dead by Daylight") || plain.equalsIgnoreCase("Hide and Seek")
+                    || plain.equalsIgnoreCase("Duel")) {
+                if (!placed) lines.add("{games}");
+                placed = true;
+                continue;
+            }
+            lines.add(line);
+        }
+        if (!placed) lines.add(Math.min(2, lines.size()), "{games}");
+        config.set("scoreboard.lobby.title", title);
+        config.set("scoreboard.lobby.lines", lines);
+        config.set("deadbydaylight.scoreboard-lobby", null);
+        saveConfig();
+        getLogger().info("Lobby sidebar moved to scoreboard.lobby: it now lists only the games that are on.");
     }
 
     @Override
     public void onDisable() {
+        if (rules != null) {
+            rules.stop();
+        }
+        if (stats != null) {
+            stats.stop();
+        }
         if (hsManager != null) {
             hsManager.cleanup();
         }
         if (dbdManager != null) {
             dbdManager.cleanup();
         }
-        if (tournamentManager != null) {
-            tournamentManager.cleanup();
+        if (duelManager != null) {
+            duelManager.cleanup();
         }
         if (scoreboardManager != null) {
             scoreboardManager.cleanup();
@@ -97,8 +439,8 @@ public class Event extends JavaPlugin implements Listener {
         return dbdManager;
     }
 
-    public TournamentManager getTournamentManager() {
-        return tournamentManager;
+    public DuelManager getDuelManager() {
+        return duelManager;
     }
 
     public boolean isHsEnabled() {
@@ -109,12 +451,15 @@ public class Event extends JavaPlugin implements Listener {
         return dbdEnabled;
     }
 
-    public boolean isTournamentEnabled() {
-        return tournamentEnabled;
+    public boolean isDuelEnabled() {
+        return duelEnabled;
     }
 
     @Override
     public boolean onCommand(@NonNull CommandSender sender, Command command, @NonNull String label, String @NonNull [] args) {
+        if (command.getName().equalsIgnoreCase("event")) {
+            return handleEventCommand(sender, args);
+        }
         if (command.getName().equalsIgnoreCase("dbd")) {
             if (!sender.hasPermission("event.dbd")) {
                 sender.sendMessage(Text.c("&c" + "You don't have permission to use this command!"));
@@ -123,12 +468,12 @@ public class Event extends JavaPlugin implements Listener {
             return handleDBDCommand(sender, args);
         }
 
-        if (command.getName().equalsIgnoreCase("tournament") || command.getName().equalsIgnoreCase("tourney")) {
-            if (!sender.hasPermission("event.tournament")) {
+        if (command.getName().equalsIgnoreCase("duel") || command.getName().equalsIgnoreCase("duels")) {
+            if (!sender.hasPermission("event.duel")) {
                 sender.sendMessage(Text.c("&c" + "You don't have permission to use this command!"));
                 return true;
             }
-            return handleTournamentCommand(sender, args);
+            return handleDuelCommand(sender, args);
         }
 
         if (!command.getName().equalsIgnoreCase("hs")) return false;
@@ -334,19 +679,19 @@ public class Event extends JavaPlugin implements Listener {
 
         getServer().getScheduler().runTaskLater(this, () -> {
             if (p.isOnline()) {
-                // Check if tournament is enabled and no match is running
-                if (tournamentEnabled && tournamentManager != null && !tournamentManager.isRunning()) {
-                    // Set to spectator mode for tournament
-                    p.setGameMode(GameMode.SPECTATOR);
-                    Location tournamentSpawn = tournamentManager.getSpawn();
-                    if (tournamentSpawn != null) {
-                        p.teleport(tournamentSpawn);
+                // Check if duel is enabled and no match is running
+                if (duelEnabled && duelManager != null && !duelManager.isRunning()) {
+                    // Watch the duel: spectator mode at its spawn, or adventure at the spectator spawn
+                    if (!spectators.place(p)) {
+                        spectate(p);
+                        Location duelSpawn = duelManager.getSpawn();
+                        if (duelSpawn != null) {
+                            p.teleport(duelSpawn);
+                        }
                     }
-                    p.playerListName(net.kyori.adventure.text.Component.text(p.getName()).color(net.kyori.adventure.text.format.NamedTextColor.YELLOW));
                 } else if ((dbdManager == null || !dbdManager.isRunning()) && (hsManager == null || !hsManager.isRunning())) {
                     // Complete reset for players joining when no game is running
                     resetPlayerCompletely(p);
-                    p.playerListName(net.kyori.adventure.text.Component.text(p.getName()).color(net.kyori.adventure.text.format.NamedTextColor.YELLOW));
                 }
             }
         }, 5L);
@@ -354,20 +699,20 @@ public class Event extends JavaPlugin implements Listener {
         int playerCount = Bukkit.getOnlinePlayers().size();
         String countDisplay = formatPlayerCount(playerCount);
 
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        if (getConfig().getBoolean("join-messages", true)) for (Player player : Bukkit.getOnlinePlayers()) {
             player.sendMessage(Text.c(""));
             player.sendMessage(Text.c("&a" + p.getName() + "&7" + " joined the game " + "&b" + countDisplay));
             player.sendMessage(Text.c(""));
             player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.0f);
         }
 
-        if (tournamentEnabled && tournamentManager != null && tournamentManager.isRunning()) {
-            tournamentManager.handleLateJoin(p);
+        if (duelEnabled && duelManager != null && duelManager.isRunning()) {
+            duelManager.handleLateJoin(p);
         }
 
-        // Handle tournament rejoin during countdown
-        if (tournamentEnabled && tournamentManager != null && tournamentManager.isInCountdown()) {
-            tournamentManager.handleRejoin(p);
+        // Handle duel rejoin during countdown
+        if (duelEnabled && duelManager != null && duelManager.isInCountdown()) {
+            duelManager.handleRejoin(p);
         }
 
         if (hsEnabled && hsManager != null) {
@@ -419,6 +764,7 @@ public class Event extends JavaPlugin implements Listener {
                 String name = material.name();
                 // Allow interaction with doors and trapdoors
                 if (name.contains("DOOR") || name.contains("TRAPDOOR")) {
+                    hsManager.rememberDoor(e.getClickedBlock()); // put back after the round
                     // Don't cancel the event - allow the interaction
                     return;
                 }
@@ -491,6 +837,11 @@ public class Event extends JavaPlugin implements Listener {
 
         Player p = (Player) e.getEntity();
 
+        // Watchers at the adventure spectator spawn can't be hurt
+        if (spectators != null && spectators.isWatching(p)) {
+            e.setCancelled(true);
+        }
+
         // Protect HS spectators from all damage
         if (hsEnabled && hsManager != null && hsManager.isSpectator(p.getUniqueId())) {
             e.setCancelled(true);
@@ -523,15 +874,15 @@ public class Event extends JavaPlugin implements Listener {
             return;
         }
 
-        // Prevent Tournament spectators from damaging or taking damage
-        if (tournamentEnabled && tournamentManager != null) {
-            if (tournamentManager.isSpectator(damager.getUniqueId()) || tournamentManager.isSpectator(victim.getUniqueId())) {
+        // Prevent Duel spectators from damaging or taking damage
+        if (duelEnabled && duelManager != null) {
+            if (duelManager.isSpectator(damager.getUniqueId()) || duelManager.isSpectator(victim.getUniqueId())) {
                 e.setCancelled(true);
                 return;
             }
 
-            // Handle tournament PvP - check if damage will kill player
-            if (tournamentManager.isRunning() && tournamentManager.isInMatch(damager.getUniqueId()) && tournamentManager.isInMatch(victim.getUniqueId())) {
+            // Handle duel PvP - check if damage will kill player
+            if (duelManager.isRunning() && duelManager.isInMatch(damager.getUniqueId()) && duelManager.isInMatch(victim.getUniqueId())) {
                 double damage = e.getFinalDamage();
                 double health = victim.getHealth();
 
@@ -562,9 +913,10 @@ public class Event extends JavaPlugin implements Listener {
                     victim.getWorld().playSound(deathLoc, Sound.BLOCK_HONEY_BLOCK_BREAK, 1.0f, 0.5f);
 
                     // Handle death and set to spectator mode instantly (smooth transition)
-                    tournamentManager.handleDeath(victim);
-                    victim.setGameMode(GameMode.SPECTATOR);
+                    duelManager.recordKill(damager);
+                    duelManager.handleDeath(victim);
                     victim.setHealth(20); // Reset health to prevent weirdness
+                    if (!spectators.place(victim)) spectate(victim);
                 }
                 // Allow damage if it won't kill
                 return;
@@ -605,16 +957,16 @@ public class Event extends JavaPlugin implements Listener {
     public void onPlayerDeath(PlayerDeathEvent e) {
         Player player = e.getEntity();
 
-        // Tournament deaths are handled in damage event for smooth transition
+        // Duel deaths are handled in damage event for smooth transition
         // Just prevent drops in case player dies from other causes (fall damage, etc)
-        if (tournamentEnabled && tournamentManager != null && tournamentManager.isInMatch(player.getUniqueId())) {
+        if (duelEnabled && duelManager != null && duelManager.isInMatch(player.getUniqueId())) {
             e.setKeepInventory(true);
             e.getDrops().clear();
             e.setKeepLevel(true);
             e.setDroppedExp(0);
 
             // Handle non-PvP death (fall, void, etc)
-            if (!tournamentManager.isSpectator(player.getUniqueId())) {
+            if (!duelManager.isSpectator(player.getUniqueId())) {
                 Location deathLoc = player.getLocation().add(0, 1, 0);
                 player.getWorld().spawnParticle(
                     org.bukkit.Particle.BLOCK,
@@ -635,12 +987,12 @@ public class Event extends JavaPlugin implements Listener {
                 player.getWorld().playSound(deathLoc, Sound.ENTITY_PLAYER_HURT, 1.0f, 0.8f);
                 player.getWorld().playSound(deathLoc, Sound.BLOCK_HONEY_BLOCK_BREAK, 1.0f, 0.5f);
 
-                tournamentManager.handleDeath(player);
+                duelManager.handleDeath(player);
 
                 org.bukkit.Bukkit.getScheduler().runTaskLater(this, () -> {
                     if (player.isOnline()) {
                         player.spigot().respawn();
-                        player.setGameMode(GameMode.SPECTATOR);
+                        if (!spectators.place(player)) spectate(player);
                     }
                 }, 1L);
             }
@@ -659,11 +1011,23 @@ public class Event extends JavaPlugin implements Listener {
     public void onPlayerRespawn(org.bukkit.event.player.PlayerRespawnEvent e) {
         Player p = e.getPlayer();
 
-        // Handle Tournament respawn - respawn them in spectator mode where they died
-        if (tournamentEnabled && tournamentManager != null && tournamentManager.isSpectator(p.getUniqueId())) {
+        // Adventure spectators: every game's watchers respawn at the spectator spawn
+        boolean watcher = (duelManager != null && duelManager.isSpectator(p.getUniqueId()))
+                || (hsManager != null && hsManager.isSpectator(p.getUniqueId()))
+                || (dbdManager != null && dbdManager.isSpectator(p.getUniqueId()));
+        if (watcher && spectators.adventure()) {
+            e.setRespawnLocation(spectators.spot(p));
+            org.bukkit.Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (p.isOnline()) spectators.place(p);
+            }, 1L);
+            return;
+        }
+
+        // Handle Duel respawn - respawn them in spectator mode where they died
+        if (duelEnabled && duelManager != null && duelManager.isSpectator(p.getUniqueId())) {
             org.bukkit.Bukkit.getScheduler().runTaskLater(this, () -> {
                 if (p.isOnline()) {
-                    p.setGameMode(GameMode.SPECTATOR);
+                    spectate(p);
                 }
             }, 1L);
         }
@@ -689,12 +1053,13 @@ public class Event extends JavaPlugin implements Listener {
     public void onPlayerQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
         if (display != null) display.forget(p.getUniqueId());
+        if (spectators != null) spectators.forget(p.getUniqueId());
         e.quitMessage(null);
 
         int playerCount = Bukkit.getOnlinePlayers().size() - 1;
         String countDisplay = formatPlayerCount(playerCount);
 
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        if (getConfig().getBoolean("join-messages", true)) for (Player player : Bukkit.getOnlinePlayers()) {
             if (!player.equals(p)) {
                 player.sendMessage(Text.c(""));
                 player.sendMessage(Text.c("&c" + p.getName() + "&7" + " left the game " + "&b" + countDisplay));
@@ -703,8 +1068,8 @@ public class Event extends JavaPlugin implements Listener {
             }
         }
 
-        if (tournamentEnabled && tournamentManager != null) {
-            tournamentManager.handleQuit(p);
+        if (duelEnabled && duelManager != null) {
+            duelManager.handleQuit(p);
         }
 
         if (dbdEnabled && dbdManager != null) {
@@ -729,9 +1094,9 @@ public class Event extends JavaPlugin implements Listener {
 
         Player player = e.getPlayer();
 
-        // Prevent tournament players from moving during countdown
-        if (tournamentEnabled && tournamentManager != null && tournamentManager.isInCountdown()) {
-            if (tournamentManager.isPlayerInMatch(player.getUniqueId())) {
+        // Prevent duel players from moving during countdown
+        if (duelEnabled && duelManager != null && duelManager.isInCountdown()) {
+            if (duelManager.isPlayerInMatch(player.getUniqueId())) {
                 e.setCancelled(true);
                 return;
             }
@@ -798,7 +1163,6 @@ public class Event extends JavaPlugin implements Listener {
         if (hsEnabled && hsManager != null) {
             if (e.getRightClicked() instanceof Player) {
                 Player clicked = (Player) e.getRightClicked();
-                getLogger().info("[EVENT] HS: " + clicker.getName() + " right-clicked " + clicked.getName());
                 // Handle as if it's a hit/tag
                 if (hsManager.handleDamage(clicker, clicked)) {
                     e.setCancelled(true);
@@ -813,7 +1177,6 @@ public class Event extends JavaPlugin implements Listener {
             Player clicker = e.getPlayer();
             if (e.getRightClicked() instanceof Player) {
                 Player clicked = (Player) e.getRightClicked();
-                getLogger().info("[EVENT] HS: " + clicker.getName() + " left-clicked/attacked " + clicked.getName());
                 // Handle as if it's a hit/tag
                 if (hsManager.handleDamage(clicker, clicked)) {
                     e.setCancelled(true);
@@ -957,11 +1320,6 @@ public class Event extends JavaPlugin implements Listener {
         }
     }
 
-    @EventHandler
-    public void onFoodLevelChange(org.bukkit.event.entity.FoodLevelChangeEvent e) {
-        // Prevent hunger loss for all players
-        e.setCancelled(true);
-    }
 
     private boolean handleDBDCommand(CommandSender sender, String[] args) {
         if (!dbdEnabled) {
@@ -1168,7 +1526,22 @@ public class Event extends JavaPlugin implements Listener {
     public java.util.List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         java.util.List<String> completions = new java.util.ArrayList<>();
 
-        if (command.getName().equalsIgnoreCase("hs")) {
+        if (command.getName().equalsIgnoreCase("event")) {
+            if (args.length == 1) {
+                for (String sub : sender.hasPermission("event.admin")
+                        ? java.util.List.of("stats", "top", "on", "off", "reload") : java.util.List.of("stats", "top")) {
+                    if (sub.startsWith(args[0].toLowerCase(java.util.Locale.ROOT))) completions.add(sub);
+                }
+            } else if (args.length == 2 && (args[0].equalsIgnoreCase("on") || args[0].equalsIgnoreCase("off"))) {
+                for (String g : java.util.List.of("dbd", "hs", "duel")) if (g.startsWith(args[1].toLowerCase(java.util.Locale.ROOT))) completions.add(g);
+            } else if (args.length == 2 && args[0].equalsIgnoreCase("stats")) {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    if (p.getName().toLowerCase(java.util.Locale.ROOT).startsWith(args[1].toLowerCase(java.util.Locale.ROOT))) {
+                        completions.add(p.getName());
+                    }
+                }
+            }
+        } else if (command.getName().equalsIgnoreCase("hs")) {
             if (args.length == 1) {
                 java.util.List<String> subcommands = java.util.Arrays.asList(
                     "setspawn", "setgamestart", "setseekers", "setseekersize", "sethidersize",
@@ -1202,7 +1575,7 @@ public class Event extends JavaPlugin implements Listener {
                     }
                 }
             }
-        } else if (command.getName().equalsIgnoreCase("tournament")) {
+        } else if (command.getName().equalsIgnoreCase("duel")) {
             if (args.length == 1) {
                 java.util.List<String> subcommands = java.util.Arrays.asList(
                     "setspawn", "setredspawn", "setbluespawn",
@@ -1229,6 +1602,77 @@ public class Event extends JavaPlugin implements Listener {
         return completions;
     }
 
+    private boolean handleEventCommand(CommandSender sender, String[] args) {
+        String sub = args.length == 0 ? "" : args[0].toLowerCase(java.util.Locale.ROOT);
+        switch (sub) {
+            case "stats", "top", "leaderboard" -> {
+                if (!(sender instanceof Player p)) {
+                    sender.sendMessage(Text.c("&cOnly players"));
+                    return true;
+                }
+                if (stats == null) {
+                    p.sendMessage(Text.c("&cStats are turned off."));
+                    return true;
+                }
+                if (!sub.equals("stats")) {
+                    statsMenu.openTop(p);
+                    return true;
+                }
+                if (args.length > 1) {
+                    org.bukkit.OfflinePlayer target = Bukkit.getOfflinePlayerIfCached(args[1]);
+                    if (target == null) {
+                        p.sendMessage(Text.c("&cNo player called " + args[1] + " has played here."));
+                        return true;
+                    }
+                    statsMenu.open(p, target.getUniqueId(), target.getName() == null ? args[1] : target.getName());
+                } else {
+                    statsMenu.open(p, p.getUniqueId(), p.getName());
+                }
+                return true;
+            }
+            case "on", "off", "enable", "disable" -> {
+                if (!sender.hasPermission("event.admin")) {
+                    sender.sendMessage(Text.c("&cYou don't have permission to use this command!"));
+                    return true;
+                }
+                Game game = args.length < 2 ? null : switch (args[1].toLowerCase(java.util.Locale.ROOT)) {
+                    case "dbd", "deadbydaylight" -> Game.DBD;
+                    case "hs", "hideandseek" -> Game.HS;
+                    case "duel", "duels" -> Game.DUEL;
+                    default -> null;
+                };
+                if (game == null) {
+                    sender.sendMessage(Text.c("&cUsage: /event " + sub + " <dbd|hs|duel>"));
+                    return true;
+                }
+                boolean on = sub.equals("on") || sub.equals("enable");
+                setGameEnabled(game, on);
+                sender.sendMessage(Text.c(game.color + game.display + " &7is now " + (on ? "&aon" : "&coff") + "&7."));
+                return true;
+            }
+            case "reload" -> {
+                if (!sender.hasPermission("event.admin")) {
+                    sender.sendMessage(Text.c("&cYou don't have permission to use this command!"));
+                    return true;
+                }
+                reloadAll();
+                sender.sendMessage(Text.c("&aEvent config reloaded."));
+                return true;
+            }
+            default -> {
+                if (!(sender instanceof Player p)) {
+                    sender.sendMessage(Text.c("&e/event on|off <dbd|hs|duel> &7- turn a game on or off"));
+                    sender.sendMessage(Text.c("&e/event reload &7- reload config.yml"));
+                    return true;
+                }
+                if (p.hasPermission("event.admin")) menu.open(p);
+                else if (stats != null) statsMenu.open(p, p.getUniqueId(), p.getName());
+                else p.sendMessage(Text.c("&cYou don't have permission to use this command!"));
+                return true;
+            }
+        }
+    }
+
     // Helper method to format player count display
     private String formatPlayerCount(int count) {
         if (dbdEnabled && dbdManager != null) {
@@ -1242,7 +1686,8 @@ public class Event extends JavaPlugin implements Listener {
         // Reset size using EntitySize plugin or Bukkit attributes
         try {
             // Try EntitySize plugin first
-            boolean success = getServer().dispatchCommand(getServer().getConsoleSender(), "entitysize player " + p.getName() + " 1.0");
+            boolean success = getServer().getPluginManager().isPluginEnabled("EntitySize")
+                    && getServer().dispatchCommand(getServer().getConsoleSender(), "entitysize player " + p.getName() + " 1.0");
             if (!success) {
                 // Fallback to Bukkit attributes
                 org.bukkit.attribute.AttributeInstance attr = p.getAttribute(org.bukkit.attribute.Attribute.SCALE);
@@ -1284,26 +1729,26 @@ public class Event extends JavaPlugin implements Listener {
         }
     }
 
-    private boolean handleTournamentCommand(CommandSender sender, String[] args) {
-        if (!tournamentEnabled) {
-            sender.sendMessage(Text.c("&c" + "Tournament is disabled in config"));
+    private boolean handleDuelCommand(CommandSender sender, String[] args) {
+        if (!duelEnabled) {
+            sender.sendMessage(Text.c("&c" + "Duel is disabled in config"));
             return true;
         }
 
         if (args.length == 0) {
-            sender.sendMessage(Text.c(("&e&l=== Tournament Commands ===")));
-            sender.sendMessage(Text.c(("&6/tournament setspawn &7- &fSet the lobby spawn point")));
-            sender.sendMessage(Text.c(("&6/tournament setredspawn &7- &fSet red team spawn location")));
-            sender.sendMessage(Text.c(("&6/tournament setbluespawn &7- &fSet blue team spawn location")));
-            sender.sendMessage(Text.c(("&6/tournament setteamsize <size> &7- &fSet max team size (1-10)")));
-            sender.sendMessage(Text.c(("&6/tournament setduration <minutes> &7- &fSet match time limit in minutes")));
-            sender.sendMessage(Text.c(("&6/tournament setcountdown <seconds> &7- &fSet pre-match countdown")));
-            sender.sendMessage(Text.c(("&6/tournament setkit &7- &fSet your current inventory as the kit")));
-            sender.sendMessage(Text.c(("&6/tournament clearkit &7- &fClear the current kit")));
-            sender.sendMessage(Text.c(("&6/tournament showkit &7- &fDisplay the current kit")));
-            sender.sendMessage(Text.c(("&6/tournament setteams <p1> <p2> ... &7- &fAssign players (1st half blue, 2nd half red)")));
-            sender.sendMessage(Text.c(("&6/tournament start &7- &fStart the tournament match")));
-            sender.sendMessage(Text.c(("&6/tournament stop &7- &fStop the current match")));
+            sender.sendMessage(Text.c(("&e&l=== Duel Commands ===")));
+            sender.sendMessage(Text.c(("&6/duel setspawn &7- &fSet the lobby spawn point")));
+            sender.sendMessage(Text.c(("&6/duel setredspawn &7- &fSet red team spawn location")));
+            sender.sendMessage(Text.c(("&6/duel setbluespawn &7- &fSet blue team spawn location")));
+            sender.sendMessage(Text.c(("&6/duel setteamsize <size> &7- &fSet max team size (1-10)")));
+            sender.sendMessage(Text.c(("&6/duel setduration <minutes> &7- &fSet match time limit in minutes")));
+            sender.sendMessage(Text.c(("&6/duel setcountdown <seconds> &7- &fSet pre-match countdown")));
+            sender.sendMessage(Text.c(("&6/duel setkit &7- &fSet your current inventory as the kit")));
+            sender.sendMessage(Text.c(("&6/duel clearkit &7- &fClear the current kit")));
+            sender.sendMessage(Text.c(("&6/duel showkit &7- &fDisplay the current kit")));
+            sender.sendMessage(Text.c(("&6/duel setteams <p1> <p2> ... &7- &fAssign players (1st half blue, 2nd half red)")));
+            sender.sendMessage(Text.c(("&6/duel start &7- &fStart the duel match")));
+            sender.sendMessage(Text.c(("&6/duel stop &7- &fStop the current match")));
             return true;
         }
 
@@ -1314,7 +1759,7 @@ public class Event extends JavaPlugin implements Listener {
                     sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
-                tournamentManager.setSpawn((Player) sender);
+                duelManager.setSpawn((Player) sender);
                 return true;
 
             case "setredspawn":
@@ -1322,7 +1767,7 @@ public class Event extends JavaPlugin implements Listener {
                     sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
-                tournamentManager.setRedSpawn((Player) sender);
+                duelManager.setRedSpawn((Player) sender);
                 return true;
 
             case "setbluespawn":
@@ -1330,16 +1775,16 @@ public class Event extends JavaPlugin implements Listener {
                     sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
-                tournamentManager.setBlueSpawn((Player) sender);
+                duelManager.setBlueSpawn((Player) sender);
                 return true;
 
             case "setteamsize":
                 if (args.length < 2) {
-                    sender.sendMessage(Text.c("&c" + "Usage: /tournament setteamsize <size>"));
+                    sender.sendMessage(Text.c("&c" + "Usage: /duel setteamsize <size>"));
                     return true;
                 }
                 try {
-                    tournamentManager.setTeamSize(sender, Integer.parseInt(args[1]));
+                    duelManager.setTeamSize(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
                     sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
@@ -1347,11 +1792,11 @@ public class Event extends JavaPlugin implements Listener {
 
             case "setduration":
                 if (args.length < 2) {
-                    sender.sendMessage(Text.c("&c" + "Usage: /tournament setduration <minutes>"));
+                    sender.sendMessage(Text.c("&c" + "Usage: /duel setduration <minutes>"));
                     return true;
                 }
                 try {
-                    tournamentManager.setMatchDuration(sender, Integer.parseInt(args[1]));
+                    duelManager.setMatchDuration(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
                     sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
@@ -1359,11 +1804,11 @@ public class Event extends JavaPlugin implements Listener {
 
             case "setcountdown":
                 if (args.length < 2) {
-                    sender.sendMessage(Text.c("&c" + "Usage: /tournament setcountdown <seconds>"));
+                    sender.sendMessage(Text.c("&c" + "Usage: /duel setcountdown <seconds>"));
                     return true;
                 }
                 try {
-                    tournamentManager.setCountdown(sender, Integer.parseInt(args[1]));
+                    duelManager.setCountdown(sender, Integer.parseInt(args[1]));
                 } catch (NumberFormatException e) {
                     sender.sendMessage(Text.c("&c" + "Invalid number"));
                 }
@@ -1374,39 +1819,39 @@ public class Event extends JavaPlugin implements Listener {
                     sender.sendMessage(Text.c("&c" + "Only players"));
                     return true;
                 }
-                tournamentManager.setKit((Player) sender);
+                duelManager.setKit((Player) sender);
                 return true;
 
             case "clearkit":
-                tournamentManager.clearKit(sender);
+                duelManager.clearKit(sender);
                 return true;
 
             case "showkit":
-                tournamentManager.showKit(sender);
+                duelManager.showKit(sender);
                 return true;
 
             case "setteams":
                 if (args.length < 3) {
-                    sender.sendMessage(Text.c("&c" + "Usage: /tournament setteams <player1> <player2> <player3> <player4>"));
+                    sender.sendMessage(Text.c("&c" + "Usage: /duel setteams <player1> <player2> <player3> <player4>"));
                     sender.sendMessage(Text.c("&7" + "First half goes to Blue Team, second half goes to Red Team"));
                     return true;
                 }
                 // Pass all args except the first one (setteams) to the manager
                 String[] teamArgs = new String[args.length - 1];
                 System.arraycopy(args, 1, teamArgs, 0, args.length - 1);
-                tournamentManager.setTeams(sender, teamArgs);
+                duelManager.setTeams(sender, teamArgs);
                 return true;
 
             case "start":
-                tournamentManager.start(sender);
+                duelManager.start(sender);
                 return true;
 
             case "stop":
-                tournamentManager.stop(sender);
+                duelManager.stop(sender);
                 return true;
 
             default:
-                sender.sendMessage(Text.c("&c" + "Unknown subcommand. Use /tournament for help"));
+                sender.sendMessage(Text.c("&c" + "Unknown subcommand. Use /duel for help"));
                 return true;
         }
     }

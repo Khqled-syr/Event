@@ -1,8 +1,7 @@
-package net.mchangout.event;
+package me.khqled.event;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.title.Title;
 
@@ -16,7 +15,6 @@ import java.util.List;
  */
 public final class Text {
 
-    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacyAmpersand();
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
 
     private Text() {
@@ -28,7 +26,8 @@ public final class Text {
      */
     public static Component c(String s) {
         if (s == null) return Component.empty();
-        return LEGACY.deserialize(s.replace('§', '&'))
+        // Core's colour system: & codes, &#hex, gradients and MiniMessage tags, same as every mode.
+        return me.khqled.core.utils.CC.cl(s.replace('§', '&'))
                 .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
     }
 

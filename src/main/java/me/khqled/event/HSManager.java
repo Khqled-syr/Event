@@ -1,6 +1,5 @@
-package net.mchangout.event;
+package me.khqled.event;
 
-import me.khqled.core.utils.CC;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -59,6 +58,44 @@ public class HSManager {
     private long gameStartTime;
     private boolean isCountingDown = false;
 
+    /** Who played this round (for stats). */
+    private final Set<UUID> roundSeekers = new HashSet<>();
+    private final Set<UUID> roundHiders = new HashSet<>();
+
+    /** True for the seekers and hiders this round started with. */
+    public boolean wasInRound(UUID id) {
+        return roundSeekers.contains(id) || roundHiders.contains(id);
+    }
+
+    private void stat(UUID id, String stat) {
+        if (id != null && plugin.getStats() != null) plugin.getStats().add(id, me.khqled.event.stats.EventStats.Mode.HS, stat);
+    }
+
+    /** Games and wins: seekers win if every hider was found, hiders still hidden win otherwise. */
+    private void recordRound() {
+        var stats = plugin.getStats();
+        if (stats == null || (roundSeekers.isEmpty() && roundHiders.isEmpty())) return;
+        boolean seekersWon = hiders.isEmpty();
+        Set<UUID> all = new HashSet<>(roundSeekers);
+        all.addAll(roundHiders);
+        for (UUID id : all) stats.add(id, me.khqled.event.stats.EventStats.Mode.HS, "games");
+        for (UUID id : roundSeekers) {
+            stats.add(id, me.khqled.event.stats.EventStats.Mode.HS, "seeker_games");
+            if (seekersWon) {
+                stats.add(id, me.khqled.event.stats.EventStats.Mode.HS, "seeker_wins");
+                stats.add(id, me.khqled.event.stats.EventStats.Mode.HS, "wins");
+            }
+        }
+        for (UUID id : roundHiders) {
+            stats.add(id, me.khqled.event.stats.EventStats.Mode.HS, "hider_games");
+            if (!seekersWon && hiders.contains(id)) {
+                stats.add(id, me.khqled.event.stats.EventStats.Mode.HS, "hider_wins");
+                stats.add(id, me.khqled.event.stats.EventStats.Mode.HS, "wins");
+            }
+        }
+        stats.roundEnded(all);
+    }
+
     public HSManager(Event plugin) {
         this.plugin = plugin;
         loadConfig();
@@ -116,21 +153,8 @@ public class HSManager {
     private void setupEntitySize() {
         Plugin p = Bukkit.getPluginManager().getPlugin("EntitySize");
         entitySizeAvailable = p != null && p.isEnabled();
-        if (entitySizeAvailable) {
-            plugin.getLogger().info("========================================");
-            plugin.getLogger().info("EntitySize plugin FOUND - Using EntitySize");
-            plugin.getLogger().info("Version: " + p.getPluginMeta().getVersion());
-            plugin.getLogger().info("Seeker size key: " + seekerSizeKey);
-            plugin.getLogger().info("Hider size key: " + hiderSizeKey);
-            plugin.getLogger().info("========================================");
-        } else {
-            plugin.getLogger().info("========================================");
-            plugin.getLogger().info("EntitySize plugin NOT found");
-            plugin.getLogger().info("Using Bukkit native SCALE attribute instead");
-            plugin.getLogger().info("Seeker size: " + seekerSizeKey);
-            plugin.getLogger().info("Hider size: " + hiderSizeKey);
-            plugin.getLogger().info("========================================");
-        }
+        plugin.getLogger().info("Hide and Seek sizes: " + (entitySizeAvailable ? "EntitySize" : "built-in scale")
+                + " (seekers " + seekerSizeKey + ", hiders " + hiderSizeKey + ")");
     }
 
     public void setSpawn(Player player) {
@@ -225,6 +249,15 @@ public class HSManager {
 
     public Location getSpawn() {
         return spawn;
+    }
+
+    /** Settings read again from config.yml (after the menu changed one). */
+    public void reloadSettings() {
+        loadConfig();
+    }
+
+    public int getMinPlayers() {
+        return minPlayers;
     }
 
     public Location getGameStart() {
@@ -324,50 +357,24 @@ public class HSManager {
         return state == GameState.HIDING || state == GameState.SEEKING;
     }
 
-    private void scanAndSaveDoorStates() {
-        doorStates.clear();
-
-        if (gameStart == null || gameStart.getWorld() == null) {
-            return;
+    /**
+     * Remembers a door's / trapdoor's state the first time a player uses it in a round, so it can
+     * be put back afterwards. (The old way scanned every block inside the border at the start:
+     * millions of block reads on the main thread.)
+     */
+    public void rememberDoor(org.bukkit.block.Block block) {
+        if (state == GameState.LOBBY || block == null || !isDoorOrTrapdoor(block.getType())) return;
+        remember(block);
+        if (block.getBlockData() instanceof org.bukkit.block.data.type.Door door) {
+            remember(door.getHalf() == org.bukkit.block.data.Bisected.Half.TOP
+                    ? block.getRelative(org.bukkit.block.BlockFace.DOWN) : block.getRelative(org.bukkit.block.BlockFace.UP));
         }
+    }
 
-        World world = gameStart.getWorld();
-        double radius = worldBorderStartSize / 2.0 + 20; // Scan a bit beyond the border
-        int minX = (int) (gameStart.getX() - radius);
-        int maxX = (int) (gameStart.getX() + radius);
-        int minZ = (int) (gameStart.getZ() - radius);
-        int maxZ = (int) (gameStart.getZ() + radius);
-        int minY = world.getMinHeight();
-        int maxY = world.getMaxHeight();
-
-        plugin.getLogger().info("Scanning doors/trapdoors in area...");
-        int count = 0;
-
-        for (int x = minX; x <= maxX; x++) {
-            for (int z = minZ; z <= maxZ; z++) {
-                for (int y = minY; y < maxY; y++) {
-                    Location loc = new Location(world, x, y, z);
-                    org.bukkit.block.Block block = loc.getBlock();
-                    org.bukkit.Material material = block.getType();
-
-                    // Check if it's a door or trapdoor
-                    if (isDoorOrTrapdoor(material)) {
-                        org.bukkit.block.data.BlockData blockData = block.getBlockData();
-                        boolean isOpen = false;
-
-                        if (blockData instanceof org.bukkit.block.data.Openable) {
-                            org.bukkit.block.data.Openable openable = (org.bukkit.block.data.Openable) blockData;
-                            isOpen = openable.isOpen();
-                        }
-
-                        doorStates.put(loc.clone(), isOpen);
-                        count++;
-                    }
-                }
-            }
+    private void remember(org.bukkit.block.Block block) {
+        if (block.getBlockData() instanceof org.bukkit.block.data.Openable openable) {
+            doorStates.putIfAbsent(block.getLocation(), openable.isOpen());
         }
-
-        plugin.getLogger().info("Saved " + count + " door/trapdoor states");
     }
 
     private boolean isDoorOrTrapdoor(org.bukkit.Material material) {
@@ -380,7 +387,7 @@ public class HSManager {
             return;
         }
 
-        plugin.getLogger().info("Restoring " + doorStates.size() + " door/trapdoor states...");
+        plugin.getLogger().fine("Restoring " + doorStates.size() + " door/trapdoor states...");
         int restored = 0;
 
         for (Map.Entry<Location, Boolean> entry : doorStates.entrySet()) {
@@ -402,13 +409,13 @@ public class HSManager {
             }
         }
 
-        plugin.getLogger().info("Restored " + restored + " doors/trapdoors to their original state");
+        plugin.getLogger().fine("Restored " + restored + " doors/trapdoors to their original state");
         doorStates.clear();
     }
 
     public void start(CommandSender sender) {
         if (state != GameState.LOBBY && state != GameState.COUNTDOWN) {
-            if (sender != null) sender.sendMessage(Text.c(CC.s("&cGame already running")));
+            if (sender != null) sender.sendMessage(Text.c(("&cGame already running")));
             return;
         }
 
@@ -416,16 +423,16 @@ public class HSManager {
         cancelAutoStart();
 
         if (spawn == null) {
-            if (sender != null) sender.sendMessage(Text.c(CC.s("&cSet spawn first with /hs setspawn")));
+            if (sender != null) sender.sendMessage(Text.c(("&cSet spawn first with /hs setspawn")));
             return;
         }
         if (gameStart == null) {
-            if (sender != null) sender.sendMessage(Text.c(CC.s("&cSet game start location with /hs setgamestart")));
+            if (sender != null) sender.sendMessage(Text.c(("&cSet game start location with /hs setgamestart")));
             return;
         }
         List<Player> players = new ArrayList<>(Bukkit.getOnlinePlayers());
         if (players.size() < minPlayers) {
-            if (sender != null) sender.sendMessage(Text.c(CC.s("&cNot enough players (minimum: " + minPlayers + ")")));
+            if (sender != null) sender.sendMessage(Text.c(("&cNot enough players (minimum: " + minPlayers + ")")));
             return;
         }
         Collections.shuffle(players);
@@ -434,8 +441,11 @@ public class HSManager {
         spectators.clear();
         frozen.clear();
 
+        roundSeekers.clear();
+        roundHiders.clear();
         for (int i = 0; i < players.size(); i++) {
             Player p = players.get(i);
+            (i < seekerCount ? roundSeekers : roundHiders).add(p.getUniqueId());
             p.getInventory().clear();
             p.setGameMode(GameMode.ADVENTURE);
             p.setFoodLevel(20);
@@ -445,11 +455,11 @@ public class HSManager {
                     p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, seekerSpeedLevel - 1, false, false, false));
                 }
                 p.sendMessage(Text.c(""));
-                p.sendMessage(Text.c(CC.s("&cYou are a SEEKER")));
-                p.sendMessage(Text.c(CC.s("&7Wait for the countdown to finish")));
-                p.sendMessage(Text.c(CC.s("&7Then find all the hiders")));
+                p.sendMessage(Text.c(("&cYou are a SEEKER")));
+                p.sendMessage(Text.c(("&7Wait for the countdown to finish")));
+                p.sendMessage(Text.c(("&7Then find all the hiders")));
                 p.sendMessage(Text.c(""));
-                p.showTitle(Text.title(CC.s("&cSEEKER"), CC.s("&7Find the hiders"), 10, 60, 10));
+                p.showTitle(Text.title(("&cSEEKER"), ("&7Find the hiders"), 10, 60, 10));
                 // Seekers: nametag hidden below like everyone else
             } else {
                 hiders.add(p.getUniqueId());
@@ -458,11 +468,11 @@ public class HSManager {
                     p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, hiderSpeedLevel - 1, false, false, false));
                 }
                 p.sendMessage(Text.c(""));
-                p.sendMessage(Text.c(CC.s("&bYou are a HIDER")));
-                p.sendMessage(Text.c(CC.s("&7Hide from the seekers")));
-                p.sendMessage(Text.c(CC.s("&7You are smaller to help you hide")));
+                p.sendMessage(Text.c(("&bYou are a HIDER")));
+                p.sendMessage(Text.c(("&7Hide from the seekers")));
+                p.sendMessage(Text.c(("&7You are smaller to help you hide")));
                 p.sendMessage(Text.c(""));
-                p.showTitle(Text.title(CC.s("&bHIDER"), CC.s("&7Go hide now"), 10, 60, 10));
+                p.showTitle(Text.title(("&bHIDER"), ("&7Go hide now"), 10, 60, 10));
                 // Hiders' nametags are hidden (core)
                 plugin.getDisplay().hide(p);
             }
@@ -474,11 +484,11 @@ public class HSManager {
 
         if (gameStart != null && gameStart.getWorld() != null) {
             gameStart.getWorld().setDifficulty(Difficulty.NORMAL);
-            plugin.getLogger().info("Set world difficulty to NORMAL");
+            plugin.getLogger().fine("Set world difficulty to NORMAL");
         }
 
         // Save door/trapdoor states before game starts
-        scanAndSaveDoorStates();
+        doorStates.clear(); // doors are remembered when players use them
 
         applySizes();
         state = GameState.HIDING;
@@ -512,7 +522,7 @@ public class HSManager {
                     }
                     state = GameState.SEEKING;
                     gameStartTime = System.currentTimeMillis();
-                    Bukkit.broadcast(Text.c(CC.s("&cSeekers released! Run hiders!")));
+                    Bukkit.broadcast(Text.c(("&cSeekers released! Run hiders!")));
 
                     setupWorldBorder();
                     startGameTimer();
@@ -521,7 +531,7 @@ public class HSManager {
                     cancel();
                     return;
                 }
-                String msg = CC.s("&eSeekers released in &c" + t + "&e seconds");
+                String msg = ("&eSeekers released in &c" + t + "&e seconds");
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     p.sendMessage(Text.c(msg));
                     if (t <= 5) {
@@ -532,8 +542,8 @@ public class HSManager {
             }
         }.runTaskTimer(plugin, 20L, 20L);
 
-        Bukkit.broadcast(Text.c(CC.s("&aHide and Seek started!")));
-        Bukkit.broadcast(Text.c(CC.s("&bHiders go hide now!")));
+        Bukkit.broadcast(Text.c(("&aHide and Seek started!")));
+        Bukkit.broadcast(Text.c(("&bHiders go hide now!")));
     }
 
     private void setupWorldBorder() {
@@ -547,11 +557,11 @@ public class HSManager {
         worldBorder.changeSize(worldBorderEndSize, worldBorderShrinkTime * 20L);
         worldBorder.setDamageAmount(worldBorderDamage);
 
-        plugin.getLogger().info("World border set - Center: " + gameStart.getX() + ", " + gameStart.getZ());
-        plugin.getLogger().info("Starting size: " + worldBorderStartSize + " -> Ending size: " + worldBorderEndSize + " over " + worldBorderShrinkTime + " seconds");
-        plugin.getLogger().info("Border damage: " + worldBorderDamage + " hearts per second");
+        plugin.getLogger().fine("World border set - Center: " + gameStart.getX() + ", " + gameStart.getZ());
+        plugin.getLogger().fine("Starting size: " + worldBorderStartSize + " -> Ending size: " + worldBorderEndSize + " over " + worldBorderShrinkTime + " seconds");
+        plugin.getLogger().fine("Border damage: " + worldBorderDamage + " hearts per second");
 
-        Bukkit.broadcast(Text.c(CC.s("&eWorld border is shrinking! Stay inside!")));
+        Bukkit.broadcast(Text.c(("&eWorld border is shrinking! Stay inside!")));
 
         // Start repeating task to damage players outside border (even when standing still)
         if (worldBorderTask != null) worldBorderTask.cancel();
@@ -577,7 +587,7 @@ public class HSManager {
 
                         if (distance > damageRadius) {
                             p.damage(worldBorderDamage);
-                            p.sendMessage(Text.c(CC.s("&cYou're outside the world border! Get back inside!")));
+                            p.sendMessage(Text.c(("&cYou're outside the world border! Get back inside!")));
                         }
                     }
                 }
@@ -590,7 +600,7 @@ public class HSManager {
 
                         if (distance > damageRadius) {
                             p.damage(worldBorderDamage);
-                            p.sendMessage(Text.c(CC.s("&cYou're outside the world border! Get back inside!")));
+                            p.sendMessage(Text.c(("&cYou're outside the world border! Get back inside!")));
                         }
                     }
                 }
@@ -704,6 +714,10 @@ public class HSManager {
     private void stopGame(String msg) {
         if (state == GameState.LOBBY) return;
         Bukkit.broadcast(Text.c(msg));
+        // Only a round that played out counts (not one stopped by an admin or the server).
+        if (msg.endsWith("Game ended")) recordRound();
+        roundSeekers.clear();
+        roundHiders.clear();
 
         if (countdownTask != null) {
             countdownTask.cancel();
@@ -727,7 +741,7 @@ public class HSManager {
             World world = gameStart.getWorld();
             if (world != null) {
                 worldBorder.reset();
-                plugin.getLogger().info("World border reset");
+                plugin.getLogger().fine("World border reset");
             }
             worldBorder = null;
         }
@@ -775,7 +789,7 @@ public class HSManager {
     private void resetPlayer(Player p) {
         if (p == null) return;
         plugin.getDisplay().show(p);
-        p.playerListName(Text.cOrNull(p.getName()));
+        Event.restoreTabName(p);
 
         // Clear inventory (removes compass and any other items)
         p.getInventory().clear();
@@ -783,7 +797,7 @@ public class HSManager {
         if (entitySizeAvailable) {
             String cmd = "entitysize player " + p.getName() + " 1.0";
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
-            plugin.getLogger().info("Reset size for " + p.getName() + " to 1.0");
+            plugin.getLogger().fine("Reset size for " + p.getName() + " to 1.0");
         } else {
             resetPlayerScale(p);
         }
@@ -806,7 +820,7 @@ public class HSManager {
         Set<UUID> seekersCopy = new HashSet<>(seekers);
         Set<UUID> hidersCopy = new HashSet<>(hiders);
 
-        plugin.getLogger().info("Applying sizes - Seekers: " + seekersCopy.size() + ", Hiders: " + hidersCopy.size());
+        plugin.getLogger().fine("Applying sizes - Seekers: " + seekersCopy.size() + ", Hiders: " + hidersCopy.size());
 
         new BukkitRunnable() {
             @Override
@@ -820,7 +834,7 @@ public class HSManager {
                         if (entitySizeAvailable) {
                             String cmd = "entitysize player " + p.getName() + " " + seekerSizeKey;
                             boolean success = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
-                            plugin.getLogger().info("Applied seeker size to " + p.getName() + ": " + seekerSizeKey + " - Success: " + success);
+                            plugin.getLogger().fine("Applied seeker size to " + p.getName() + ": " + seekerSizeKey + " - Success: " + success);
                         } else {
                             setPlayerScale(p, Double.parseDouble(seekerSizeKey));
                         }
@@ -834,7 +848,7 @@ public class HSManager {
                         if (entitySizeAvailable) {
                             String cmd = "entitysize player " + p.getName() + " " + hiderSizeKey;
                             boolean success = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
-                            plugin.getLogger().info("Applied hider size to " + p.getName() + ": " + hiderSizeKey + " - Success: " + success);
+                            plugin.getLogger().fine("Applied hider size to " + p.getName() + ": " + hiderSizeKey + " - Success: " + success);
                         } else {
                             setPlayerScale(p, Double.parseDouble(hiderSizeKey));
                         }
@@ -846,7 +860,7 @@ public class HSManager {
                     }
                 }
 
-                plugin.getLogger().info("Size application complete - Seekers: " + seekerApplied + "/" + seekersCopy.size() + ", Hiders: " + hiderApplied + "/" + hidersCopy.size());
+                plugin.getLogger().fine("Size application complete - Seekers: " + seekerApplied + "/" + seekersCopy.size() + ", Hiders: " + hiderApplied + "/" + hidersCopy.size());
             }
         }.runTaskLater(plugin, 20L);
     }
@@ -856,7 +870,7 @@ public class HSManager {
             AttributeInstance attr = p.getAttribute(Attribute.SCALE);
             if (attr != null) {
                 attr.setBaseValue(scale);
-                plugin.getLogger().info("Set scale for " + p.getName() + " to " + scale + " using Bukkit attributes");
+                plugin.getLogger().fine("Set scale for " + p.getName() + " to " + scale + " using Bukkit attributes");
             } else {
                 plugin.getLogger().warning("SCALE attribute not available for " + p.getName());
             }
@@ -870,7 +884,7 @@ public class HSManager {
             AttributeInstance attr = p.getAttribute(Attribute.SCALE);
             if (attr != null) {
                 attr.setBaseValue(1.0);
-                plugin.getLogger().info("Reset scale for " + p.getName() + " to 1.0");
+                plugin.getLogger().fine("Reset scale for " + p.getName() + " to 1.0");
             }
         } catch (Exception e) {
             plugin.getLogger().warning("Failed to reset scale for " + p.getName() + ": " + e.getMessage());
@@ -883,7 +897,7 @@ public class HSManager {
             if (attr != null) {
                 // Set step height to 1.0 (default is 0.6) so they can walk up stairs without jumping
                 attr.setBaseValue(1.0);
-                plugin.getLogger().info("Increased step height for " + p.getName() + " to 1.0");
+                plugin.getLogger().fine("Increased step height for " + p.getName() + " to 1.0");
             } else {
                 plugin.getLogger().warning("STEP_HEIGHT attribute not available for " + p.getName());
             }
@@ -898,7 +912,7 @@ public class HSManager {
             if (attr != null) {
                 // Reset to default step height (0.6)
                 attr.setBaseValue(0.6);
-                plugin.getLogger().info("Reset step height for " + p.getName() + " to 0.6");
+                plugin.getLogger().fine("Reset step height for " + p.getName() + " to 0.6");
             }
         } catch (Exception e) {
             plugin.getLogger().warning("Failed to reset step height for " + p.getName() + ": " + e.getMessage());
@@ -927,6 +941,8 @@ public class HSManager {
 
         hiders.remove(victim.getUniqueId());
         spectators.add(victim.getUniqueId());
+        stat(damager.getUniqueId(), "finds");
+        stat(victim.getUniqueId(), "times_found");
 
         victim.teleport(gameStart);
         // Make spectator invisible - hiders can see them (same team + setCanSeeFriendlyInvisibles), seekers cannot
@@ -935,6 +951,7 @@ public class HSManager {
         victim.setAllowFlight(true);
         victim.setFlying(true);
         giveSpectatorCompass(victim);
+        plugin.getSpectators().place(victim);
 
         // Spectator now: nametag stays hidden
         plugin.getDisplay().hide(victim);
@@ -1012,6 +1029,7 @@ public class HSManager {
                 p.setFlying(true);
 
                 giveSpectatorCompass(p);
+                plugin.getSpectators().place(p);
 
                 // Spectator now: nametag stays hidden
                 plugin.getDisplay().hide(p);
@@ -1084,7 +1102,7 @@ public class HSManager {
                 if (entitySizeAvailable) {
                     String cmd = "entitysize player " + p.getName() + " " + hiderSizeKey;
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
-                    plugin.getLogger().info("Reapplied hider size to spectator " + p.getName() + " after respawn: " + hiderSizeKey);
+                    plugin.getLogger().fine("Reapplied hider size to spectator " + p.getName() + " after respawn: " + hiderSizeKey);
                 } else {
                     setPlayerScale(p, Double.parseDouble(hiderSizeKey));
                 }
@@ -1191,6 +1209,7 @@ public class HSManager {
         p.setFlying(true);
 
         giveSpectatorCompass(p);
+        plugin.getSpectators().place(p);
 
         // Spectator: nametag hidden
         plugin.getDisplay().hide(p);
@@ -1203,7 +1222,7 @@ public class HSManager {
         p.sendMessage(Text.c(""));
         p.showTitle(Text.title("&e" + "SPECTATING", "&7" + "Game in progress", 10, 60, 10));
 
-        plugin.getLogger().info(p.getName() + " joined during game - set as spectator" +
+        plugin.getLogger().fine(p.getName() + " joined during game - set as spectator" +
             (wasHider ? " (was hider)" : wasSeeker ? " (was seeker)" : ""));
 
         // Check if game should end because all hiders or seekers are gone
@@ -1245,7 +1264,7 @@ public class HSManager {
     }
 
     public void cleanup() {
-        stopGame(CC.s("&7Server shutting down"));
+        stopGame(("&7Server shutting down"));
 
     }
 

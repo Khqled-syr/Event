@@ -2,9 +2,10 @@ plugins {
     id 'java'
     id 'idea'
     id("xyz.jpenilla.run-paper") version "3.1.0"
+    id("com.gradleup.shadow") version "9.6.1"
 }
 
-group = 'net.mchangout'
+group = 'me.khqled'
 // Same version as core: read from ../core/build.gradle, so bumping core bumps this plugin too
 // (and it compiles against that core). Falls back if core isn't next to this project.
 def coreBuildFile = file('../core/build.gradle')
@@ -32,11 +33,25 @@ dependencies {
     compileOnly("me.clip:placeholderapi:2.12.3")
 
     compileOnly "me.khqled:core:${coreVersion}"
+
+    // Stats storage: MariaDB/MySQL and SQLite through HikariCP (SQLite's driver ships with Paper), or MongoDB.
+    implementation("com.zaxxer:HikariCP:7.1.0")
+    implementation("org.mariadb.jdbc:mariadb-java-client:4.0.0")
+    implementation("org.mongodb:mongodb-driver-sync:5.15.0")
 }
 
 tasks {
     runServer {
         minecraftVersion("26.3")
+    }
+    shadowJar {
+        archiveClassifier.set('')
+        relocate 'com.zaxxer.hikari', 'me.khqled.event.libs.hikari'
+        relocate 'com.mongodb', 'me.khqled.event.libs.mongodb'
+        relocate 'org.bson', 'me.khqled.event.libs.bson'
+    }
+    build {
+        dependsOn(shadowJar)
     }
 }
 
@@ -52,6 +67,7 @@ java {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:deprecation', '-Xlint:removal']
 
     if (targetJavaVersion >= 10 || JavaVersion.current().isJava10Compatible()) {
         options.release.set(targetJavaVersion)

@@ -1,23 +1,107 @@
 # ========================================
 # GLOBAL SETTINGS
 # ========================================
-auto-teleport-on-join: true
+# Everything here can also be changed in game: /event (admins), and the games and join
+# messages can be switched on/off in core's menu: /core -> Admin -> Modules -> Event.
+# Players joining always go to the lobby spawn of the games (when one is set).
+# Announce players joining / leaving the server
+join-messages: true
+
+# ========================================
+# WORLD (every world; also in /event -> World)
+# ========================================
+# Players who aren't in a round never fall into the void: they're put back at the lobby.
+world:
+  mob-spawning: true
+  clear-weather: false
+  always-day: false
+
+# ========================================
+# SPECTATORS
+# ========================================
+# How people who aren't playing watch (every game: dead / found / escaped / late players and
+# duel watchers). Also set in /event -> Spectators.
+#   SPECTATOR = they fly around (spectator mode in the duel, invisible flyers with a
+#               teleport compass in Dead by Daylight and Hide and Seek)
+#   ADVENTURE = they walk around at the spectator spawn below, spread out, and can't be hurt
+spectators:
+  mode: SPECTATOR
+  spread-radius: 4   # blocks around the spawn they're spread over (0 = all on the exact spot)
+  # spawn: set in game with /event -> Spectators -> Spectator Spawn
+
+# ========================================
+# STATS
+# ========================================
+# Wins, kills, escapes, generators... per game. Players see them with /event stats and in
+# core's /profile stats menu (category "Events"). Leaderboards: /event top.
+stats:
+  enabled: true
+  save-interval: 60   # seconds between saves of changed stats (also saved on quit and round end)
+  storage:
+    # SQLITE (default, one file, nothing to set up), MARIADB (or MySQL), MONGODB or FILE (stats.yml).
+    # MARIADB / MONGODB share stats between servers. If the database can't be reached on startup,
+    # stats go to stats.yml instead and the console says why.
+    type: SQLITE
+    table-prefix: 'event_'
+    sqlite:
+      file: stats.db   # in plugins/Event/
+    mariadb:
+      host: localhost
+      port: 3306
+      database: event
+      username: event
+      password: ''
+      pool-size: 3
+      extra-options: ''   # e.g. "useSSL=false"
+    mongodb:
+      # Used as-is when set (mongodb:// or mongodb+srv://); the fields below are ignored then.
+      connection-string: ''
+      host: localhost
+      port: 27017
+      database: event
+      username: ''
+      password: ''
+      auth-database: admin
+      tls: false
 
 # ========================================
 # SCOREBOARD SETTINGS
 # ========================================
 # The sidebar is drawn by core (one scoreboard per player, nothing fights core's own).
-# The boards and their lines are under tournament / deadbydaylight / hideandseek below.
+# The boards and their lines are under duel / deadbydaylight / hideandseek below.
 scoreboard:
   enabled: true        # false = Event shows no sidebar; core's own board shows instead
   update-interval: 20  # how often the lines are refreshed (ticks)
   lobby-board: true    # no event running: true = Event's lobby board, false = core's own board
+  # Shown when no game is running. {games} = one line per game that is ON (games turned off are
+  # left out), {online} = players online, {games_on} = how many games are on.
+  lobby:
+    title: '&6&lEVENTS'
+    game-line: '&8» {color}{game} &7- {status}'   # {status}: Waiting / Starting / Live
+    no-games: '&7  No games right now'
+    lines:
+      - ''
+      - '&eGames:'
+      - '{games}'
+      - ''
+      - '&fOnline: &a{online}'
+      - '&7Waiting for a game...'
+      - ''
+      - '&6%core_brand_ip%'
 
 # ========================================
 # DEAD BY DAYLIGHT
 # ========================================
 deadbydaylight:
   enabled: true
+  # Rules for players in a round (also in /event -> game -> Game Rules)
+  rules:
+    natural-regen: true
+    hunger: false
+    fall-damage: true
+    fire-damage: true
+    drowning: true
+    item-drops: true
   min-players: 2
   down-time: 20
   revive-time: 5
@@ -35,20 +119,6 @@ deadbydaylight:
   max-medkits: 5
   medkit-spawn-interval: 60
 
-  # Scoreboard (Lobby - when no game is running)
-  scoreboard-lobby:
-    title: '&c&lDead by Daylight'
-    lines:
-      - ''
-      - '&eAvailable Games:'
-      - '&f  • &eDead by Daylight'
-      - '&f  • &eHide and Seek'
-      - '&f  • &eTournament'
-      - ''
-      - '&7Waiting for game...'
-      - ''
-      - '&6mchangout.net'
-
   # Scoreboard (Spectators/Default)
   scoreboard-spectator:
     title: '&c&lDead by Daylight'
@@ -64,7 +134,7 @@ deadbydaylight:
       - '&2Escaped: &f%event_dbd_survivors_escaped%'
       - '&4Killer: &c%event_dbd_killer_name%'
       - ''
-      - '&6mchangout.net'
+      - '&6%core_brand_ip%'
 
   # Scoreboard (Survivor)
   scoreboard-survivor:
@@ -83,7 +153,7 @@ deadbydaylight:
       - '&2Escaped: &f%event_dbd_survivors_escaped%'
       - '&4Killer: &c%event_dbd_killer_name%'
       - ' '
-      - '&6mchangout.net'
+      - '&6%core_brand_ip%'
 
   # Scoreboard (Killer)
   scoreboard-killer:
@@ -101,13 +171,21 @@ deadbydaylight:
       - '&eDowned: &f%event_dbd_survivors_downed%'
       - '&2Escaped: &f%event_dbd_survivors_escaped%'
       - ''
-      - '&6mchangout.net'
+      - '&6%core_brand_ip%'
 
 # ========================================
 # HIDE AND SEEK
 # ========================================
 hideandseek:
   enabled: true
+  # Rules for players in a round (also in /event -> game -> Game Rules)
+  rules:
+    natural-regen: true
+    hunger: false
+    fall-damage: true
+    fire-damage: true
+    drowning: true
+    item-drops: true
   min-players: 2
   seeker-count: 1
   seeker-size: 1.0
@@ -144,34 +222,45 @@ hideandseek:
       - ''
       - '&7State: &f%event_hs_state%'
       - ''
-      - '&6mchangout.net'
+      - '&6%core_brand_ip%'
 
 # ========================================
-# TOURNAMENT
+# DUEL
 # ========================================
-tournament:
+duel:
   enabled: true
+  # Rules for players in a round (also in /event -> game -> Game Rules)
+  rules:
+    natural-regen: true
+    hunger: false
+    fall-damage: true
+    fire-damage: true
+    drowning: true
+    item-drops: true
   # In front of team members' names (nametag, tab and chat, drawn by core)
   red-prefix: "&c&lR &c"
   blue-prefix: "&9&lB &9"
   team-size: 1
   countdown: 5
   match-duration: 300
+  # When a team wins: seconds the winners celebrate (win effect, can't be hurt) while everyone
+  # else watches in spectator mode, before all go back to the lobby
+  celebration-seconds: 5
 
   # Scoreboard
   scoreboard:
-    title: '&6&lTOURNAMENT'
+    title: '&6&lDUEL'
     lines:
       - ''
-      - '&f⏱ Time: &e%event_tournament_match_duration%'
+      - '&f⏱ Time: &e%event_duel_match_duration%'
       - ''
-      - '&c&lRed Team &7(%event_tournament_red_players%)'
-      - '&c%event_tournament_red_team_list%'
+      - '&c&lRed Team &7(%event_duel_red_players%)'
+      - '&c%event_duel_red_team_list%'
       - ''
-      - '&9&lBlue Team &7(%event_tournament_blue_players%)'
-      - '&9%event_tournament_blue_team_list%'
+      - '&9&lBlue Team &7(%event_duel_blue_players%)'
+      - '&9%event_duel_blue_team_list%'
       - ''
-      - '&7State: &f%event_tournament_state%'
+      - '&7State: &f%event_duel_state%'
       - ''
-      - '&6mchangout.net'
+      - '&6%core_brand_ip%'
 

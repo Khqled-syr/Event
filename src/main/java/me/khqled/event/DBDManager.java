@@ -1,4 +1,4 @@
-package net.mchangout.event;
+package me.khqled.event;
 
 import org.bukkit.*;
 import org.bukkit.boss.BarColor;
@@ -101,6 +101,13 @@ public class DBDManager {
         this.exitPortalPos2 = loadLocation("deadbydaylight.exitportal.pos2");
         this.arenaCorner1 = loadLocation("deadbydaylight.arena.corner1");
         this.arenaCorner2 = loadLocation("deadbydaylight.arena.corner2");
+        reloadSettings();
+        setupTeam();
+        loadGenerators();
+    }
+
+    /** Settings read again from config.yml (after the menu changed one). */
+    public void reloadSettings() {
         this.downTime = plugin.getConfig().getInt("deadbydaylight.down-time", 20);
         this.reviveTime = plugin.getConfig().getInt("deadbydaylight.revive-time", 5);
         this.gameTimeMinutes = plugin.getConfig().getInt("deadbydaylight.game-timer-minutes", 10);
@@ -113,16 +120,89 @@ public class DBDManager {
         this.medkitSpawnInterval = plugin.getConfig().getInt("deadbydaylight.medkit-spawn-interval", 60);
         this.survivorMaxHealth = plugin.getConfig().getInt("deadbydaylight.survivor-max-health", 3);
         this.hitCooldownMs = plugin.getConfig().getLong("deadbydaylight.hit-cooldown-ms", 2000);
-        setupTeam();
-        loadGenerators();
+    }
+
+    public Location getExitPortalPos1() {
+        return exitPortalPos1;
+    }
+
+    public Location getExitPortalPos2() {
+        return exitPortalPos2;
+    }
+
+    public Location getArenaCorner1() {
+        return arenaCorner1;
+    }
+
+    public Location getArenaCorner2() {
+        return arenaCorner2;
+    }
+
+    public int getGeneratorCount() {
+        return generators.size();
+    }
+
+    public int getMinPlayers() {
+        return minPlayers;
     }
 
     /**
      * Nametags go through core: during a round the killer can't see survivors' names (until
      * they hit one) and survivors can't see the killer's (deadbydaylight.hide-nametags).
      */
+    private final java.util.function.BiPredicate<Player, Player> nametagRule = this::nametagHidden;
+
+    /** Who played this round (for stats): the killer and every survivor it started with. */
+    private UUID roundKiller;
+    private final Set<UUID> roundSurvivors = new HashSet<>();
+
+    /** True for the killer and the survivors this round started with. */
+    public boolean wasInRound(UUID id) {
+        return id.equals(roundKiller) || roundSurvivors.contains(id);
+    }
+
+    private void stat(UUID id, String stat) {
+        if (id != null && plugin.getStats() != null) plugin.getStats().add(id, me.khqled.event.stats.EventStats.Mode.DBD, stat);
+    }
+
+    /** Wins, losses and games for everyone in the round. {@code killerWon} null = no result (stopped). */
+    private void recordRound(Boolean killerWon) {
+        if (roundKiller == null || killerWon == null || plugin.getStats() == null) return;
+        var stats = plugin.getStats();
+        Set<UUID> all = new HashSet<>(roundSurvivors);
+        all.add(roundKiller);
+        for (UUID id : all) stats.add(id, me.khqled.event.stats.EventStats.Mode.DBD, "games");
+        stats.add(roundKiller, me.khqled.event.stats.EventStats.Mode.DBD, "killer_games");
+        if (killerWon) {
+            stats.add(roundKiller, me.khqled.event.stats.EventStats.Mode.DBD, "killer_wins");
+            stats.add(roundKiller, me.khqled.event.stats.EventStats.Mode.DBD, "wins");
+        }
+        for (UUID id : roundSurvivors) {
+            stats.add(id, me.khqled.event.stats.EventStats.Mode.DBD, "survivor_games");
+            if (!killerWon) {
+                stats.add(id, me.khqled.event.stats.EventStats.Mode.DBD, "survivor_wins");
+                stats.add(id, me.khqled.event.stats.EventStats.Mode.DBD, "wins");
+            }
+        }
+        stats.roundEnded(all);
+    }
+
+    private static Boolean killerWon(String reason) {
+        String r = reason.toUpperCase(java.util.Locale.ROOT);
+        if (r.contains("KILLER WINS") || r.contains("ELIMINATED OR LEFT")) return true;
+        if (r.contains("SURVIVORS WIN") || r.contains("ESCAPED")) return false;
+        return null;
+    }
+
     private void setupTeam() {
-        plugin.getDisplay().addRule(this::nametagHidden);
+        plugin.getDisplay().addRule(nametagRule);
+    }
+
+    /** The game is being turned off: ends a running round and removes everything it placed. */
+    public void dispose() {
+        if (state != GameState.LOBBY) endGame("&e" + "Dead by Daylight was turned off");
+        cleanup();
+        plugin.getDisplay().removeRule(nametagRule);
     }
 
     private boolean nametagHidden(Player viewer, Player target) {
@@ -446,7 +526,7 @@ public class DBDManager {
             return;
         }
 
-        plugin.getLogger().info("Showing exit portal between: " + exitPortalPos1.toString() + " and " + exitPortalPos2.toString());
+        plugin.getLogger().fine("Showing exit portal between: " + exitPortalPos1.toString() + " and " + exitPortalPos2.toString());
         createExitPortalHologram();
         startExitPortalParticles();
 
@@ -466,13 +546,13 @@ public class DBDManager {
     private void startExitPortalParticles() {
         if (exitPortalPos1 == null || exitPortalPos2 == null) return;
 
-        plugin.getLogger().info("Starting exit portal particles between: " + exitPortalPos1.toString() + " and " + exitPortalPos2.toString());
+        plugin.getLogger().fine("Starting exit portal particles between: " + exitPortalPos1.toString() + " and " + exitPortalPos2.toString());
 
         exitPortalTask = new BukkitRunnable() {
             @Override
             public void run() {
                 if (state != GameState.RUNNING) {
-                    plugin.getLogger().info("Stopping portal particles - game not running");
+                    plugin.getLogger().fine("Stopping portal particles - game not running");
                     cancel();
                     return;
                 }
@@ -610,6 +690,9 @@ public class DBDManager {
         for (int i = 1; i < players.size(); i++) {
             survivors.add(players.get(i).getUniqueId());
         }
+        roundKiller = killer;
+        roundSurvivors.clear();
+        roundSurvivors.addAll(survivors);
 
         for (Player p : players) {
             p.teleport(gameStart);
@@ -808,6 +891,9 @@ public class DBDManager {
 
     private void endGame(String reason) {
         state = GameState.ENDED;
+        recordRound(killerWon(reason));
+        roundKiller = null;
+        roundSurvivors.clear();
 
         if (gameTask != null) {
             gameTask.cancel();
@@ -929,7 +1015,7 @@ public class DBDManager {
 
             plugin.getDisplay().show(p);
 
-            p.playerListName(Text.cOrNull("&e" + p.getName()));
+            Event.restoreTabName(p);
 
             if (spawn != null) {
                 p.teleport(spawn);
@@ -999,11 +1085,10 @@ public class DBDManager {
                         if (hitSurvivors.contains(survivorId)) {
                             hitSurvivors.remove(survivorId);
                             hideHealthDisplay(survivorId);
-                            updateKillerScoreboard();
                             
                             Player survivor = Bukkit.getPlayer(survivorId);
                             if (survivor != null) {
-                                plugin.getLogger().info("[HP-ENFORCER] Forcefully hiding " + survivor.getName() + " (not hit for " + (timeSinceHit/1000.0) + "s)");
+                                plugin.getLogger().fine("[HP-ENFORCER] Forcefully hiding " + survivor.getName() + " (not hit for " + (timeSinceHit/1000.0) + "s)");
                             }
                         }
                     }
@@ -1168,10 +1253,14 @@ public class DBDManager {
         Location nearestMedkit = null;
         double nearestDistance = 2.0;
 
-        for (Location medkitLoc : new HashSet<>(medkitStands.keySet())) {
-            double distance = player.getLocation().distance(medkitLoc);
-            if (distance < nearestDistance) {
-                nearestDistance = distance;
+        if (medkitStands.isEmpty()) return;
+        Location at = player.getLocation();
+        double best = nearestDistance * nearestDistance;
+        for (Location medkitLoc : medkitStands.keySet()) {
+            if (medkitLoc.getWorld() != at.getWorld()) continue;
+            double distance = at.distanceSquared(medkitLoc);
+            if (distance < best) {
+                best = distance;
                 nearestMedkit = medkitLoc;
             }
         }
@@ -1284,6 +1373,7 @@ public class DBDManager {
                     if (ticksPassed >= totalTicks) {
                         Integer currentHealth = survivorHealth.getOrDefault(uuid, survivorMaxHealth);
                         survivorHealth.put(uuid, currentHealth + 1);
+                        stat(uuid, "medkits");
 
                         // Remove one medkit from inventory
                         ItemStack medkitItem = p.getInventory().getItemInMainHand();
@@ -1343,11 +1433,13 @@ public class DBDManager {
     private void updateHealthDisplay(Player player, int health) {
         plugin.getDisplay().suffix(player, plugin.getConfig().getString("deadbydaylight.health-tag", " &c❤ {health}")
                 .replace("{health}", String.valueOf(health)));
-        plugin.getDisplay().refreshNames();
+        plugin.getDisplay().refreshName(player);
     }
 
+    /** Only this survivor's name changes (the killer stops seeing it). */
     private void hideHealthDisplay(UUID survivorId) {
-        plugin.getDisplay().refreshNames();
+        Player survivor = Bukkit.getPlayer(survivorId);
+        if (survivor != null) plugin.getDisplay().refreshName(survivor);
     }
 
     private void startActionBar() {
@@ -1494,7 +1586,7 @@ public class DBDManager {
             }.runTaskLater(plugin, 40L);
 
             hitSurvivors.add(victim.getUniqueId());
-            updateKillerScoreboard();
+            plugin.getDisplay().refreshName(victim); // the killer now sees this survivor's name
 
             UUID victimId = victim.getUniqueId();
 
@@ -1516,12 +1608,11 @@ public class DBDManager {
                         if (timeSinceHit >= HP_VISIBILITY_MS) {
                             hitSurvivors.remove(victimId);
                             hideHealthDisplay(victimId);
-                            updateKillerScoreboard();
 
                             // Debug logging
                             Player survivor = Bukkit.getPlayer(victimId);
                             if (survivor != null) {
-                                plugin.getLogger().info("[HP-HIDE] Hiding HP/name for " + survivor.getName() + " after 3 seconds");
+                                plugin.getLogger().fine("[HP-HIDE] Hiding HP/name for " + survivor.getName() + " after 3 seconds");
                             }
                         }
                     }
@@ -1587,6 +1678,7 @@ public class DBDManager {
         }
 
         downedPlayers.put(victimUUID, System.currentTimeMillis());
+        stat(killer, "downs");
 
         victim.sendMessage(Text.c(""));
         victim.sendMessage(Text.c("&c" + "" + "&l" + "YOU'VE BEEN DOWNED!"));
@@ -1754,6 +1846,10 @@ public class DBDManager {
 
     private void killPlayer(Player victim) {
         UUID victimUUID = victim.getUniqueId();
+        if (survivors.contains(victimUUID)) {
+            stat(killer, "kills");
+            stat(victimUUID, "deaths");
+        }
 
         survivors.remove(victimUUID);
         downedPlayers.remove(victimUUID);
@@ -1797,6 +1893,7 @@ public class DBDManager {
 
         // Give spectator compass
         giveSpectatorCompass(victim);
+        plugin.getSpectators().place(victim); // adventure spectators: to the spectator spawn instead
 
         // Hide their name in tab list
         plugin.getDisplay().hide(victim);
@@ -1989,6 +2086,7 @@ public class DBDManager {
 
                     reviver.sendMessage(Text.c(""));
                     reviver.sendMessage(Text.c("&a" + "" + "&l" + "REVIVE SUCCESSFUL!"));
+                    stat(reviver.getUniqueId(), "revives");
                     reviver.sendMessage(Text.c("&e" + "You saved " + downed.getName()));
                     reviver.sendMessage(Text.c(""));
                     reviver.playSound(reviver.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
@@ -2109,7 +2207,7 @@ public class DBDManager {
 
     public void handlePlayerJoin(Player player) {
         if (state == GameState.LOBBY) {
-            player.playerListName(Text.cOrNull("&e" + player.getName()));
+            Event.restoreTabName(player);
             checkAutoStart();
         } else if (state == GameState.COUNTDOWN || state == GameState.RUNNING) {
             spectators.add(player.getUniqueId());
@@ -2132,7 +2230,7 @@ public class DBDManager {
             player.sendMessage(Text.c("&7" + "Right-click compass to teleport to players"));
             player.sendMessage(Text.c(""));
 
-            if (gameStart != null) {
+            if (!plugin.getSpectators().place(player) && gameStart != null) {
                 player.teleport(gameStart);
             }
         }
@@ -2152,6 +2250,7 @@ public class DBDManager {
         player.setInvulnerable(true);
 
         giveSpectatorCompass(player);
+        plugin.getSpectators().place(player);
 
         plugin.getDisplay().hide(player);
 
@@ -2405,6 +2504,7 @@ public class DBDManager {
 
         escapedPlayers.add(uuid);
         spectators.add(uuid);
+        stat(uuid, "escapes");
 
         player.showTitle(Text.title("&a" + "" + "&l" + "YOU ESCAPED!",
             "&e" + "You survived!", 10, 70, 20));
@@ -2422,6 +2522,7 @@ public class DBDManager {
 
         // Give spectator compass
         giveSpectatorCompass(player);
+        plugin.getSpectators().place(player);
 
         // Hide their nametag
         plugin.getDisplay().hide(player);
@@ -2532,6 +2633,7 @@ public class DBDManager {
                         Player p = Bukkit.getPlayer(playerId);
                         if (p != null) {
                             p.sendMessage(Text.c("&a" + "" + "&l" + "GENERATOR REPAIRED!"));
+                            stat(playerId, "generators");
                             p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1.0f, 1.5f);
                             removePlayerBossBar(playerId);
                             removeRepairHologram(playerId);

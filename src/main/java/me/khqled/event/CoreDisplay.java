@@ -1,4 +1,4 @@
-package net.mchangout.event;
+package me.khqled.event;
 
 import me.khqled.core.api.CoreAPI;
 import me.khqled.core.api.NameDecorationAPI;
@@ -37,7 +37,7 @@ public final class CoreDisplay {
     private final Map<UUID, NameDecorationAPI.Decoration> decorations = new ConcurrentHashMap<>();
     private final Map<UUID, NamedTextColor> colors = new ConcurrentHashMap<>();
 
-    /** Text before a name and the name's colour, e.g. a tournament team. */
+    /** Text before a name and the name's colour, e.g. a duel team. */
     public record Style(@NotNull String prefix, @Nullable NamedTextColor color) {}
 
     /** Rules that give a player a {@link Style} (null = none), asked when names are drawn. */
@@ -117,11 +117,11 @@ public final class CoreDisplay {
 
     /** Hides {@code player}'s nametag from everyone. */
     public void hide(@NotNull Player player) {
-        if (hidden.add(player.getUniqueId())) refreshNames();
+        if (hidden.add(player.getUniqueId())) refreshName(player);
     }
 
     public void show(@NotNull Player player) {
-        if (hidden.remove(player.getUniqueId())) refreshNames();
+        if (hidden.remove(player.getUniqueId())) refreshName(player);
     }
 
     /** Adds a rule: true = {@code viewer} doesn't see {@code target}'s nametag. Main thread. */
@@ -132,6 +132,16 @@ public final class CoreDisplay {
     /** Adds a style rule; call {@link #refreshNames()} when its answers change. */
     public void addStyle(@NotNull Function<Player, Style> style) {
         styles.add(style);
+    }
+
+    /** Removes a rule added with {@link #addRule} (a game being turned off). */
+    public void removeRule(@NotNull BiPredicate<Player, Player> rule) {
+        if (rules.remove(rule)) refreshNames();
+    }
+
+    /** Removes a style added with {@link #addStyle} (a game being turned off). */
+    public void removeStyle(@NotNull Function<Player, Style> style) {
+        if (styles.remove(style)) refreshNames();
     }
 
     private @Nullable Style styleOf(Player player) {
@@ -162,9 +172,9 @@ public final class CoreDisplay {
         if (!Objects.equals(old, text == null ? null : NameDecorationAPI.Decoration.afterName(text))) refreshName(player);
     }
 
+    /** Redraws one player's name for every viewer (cheap: only their nametag changed). */
     public void refreshName(@NotNull Player player) {
         CoreAPI.getInstance().getNameDecorationAPI().refresh(player);
-        refreshNames();
     }
 
     /** Redraws every nametag (after a visibility rule's answer changed). */

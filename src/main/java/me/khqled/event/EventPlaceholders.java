@@ -1,4 +1,4 @@
-package net.mchangout.event;
+package me.khqled.event;
 
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.entity.Player;
@@ -18,6 +18,11 @@ public class EventPlaceholders extends PlaceholderExpansion {
     }
 
     @Override
+    public @NotNull java.util.List<String> getPlaceholders() {
+        return PlaceholderList.names();
+    }
+
+    @Override
     public @NotNull String getAuthor() {
         return "Levaii";
     }
@@ -34,31 +39,46 @@ public class EventPlaceholders extends PlaceholderExpansion {
 
     @Override
     public String onPlaceholderRequest(Player player, @NotNull String params) {
+        // Tournament is now Duel: old %event_tournament_...% placeholders keep working
+        if (params.startsWith("tournament_")) params = "duel_" + params.substring("tournament_".length());
+        if (params.startsWith("stat_tournament_")) params = "stat_duel_" + params.substring("stat_tournament_".length());
+
+        // %event_games% (games that are on), %event_games_count%, %event_<game>_enabled% / _status%
+        if (params.equals("games")) {
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (Game g : plugin.enabledGames()) names.add(g.display);
+            return names.isEmpty() ? "None" : String.join(", ", names);
+        }
+        if (params.equals("games_count")) return String.valueOf(plugin.enabledGames().size());
+        for (Game g : Game.values()) {
+            String key = g == Game.DBD ? "dbd" : g == Game.HS ? "hs" : "duel";
+            if (params.equals(key + "_enabled")) return plugin.isGameEnabled(g) ? "true" : "false";
+            if (params.equals(key + "_status")) return plugin.gameStatus(g);
+        }
+
+        // %event_stat_<game>_<stat>%: dbd / hideandseek / duel, e.g. %event_stat_dbd_escapes%
+        if (params.startsWith("stat_") && player != null && plugin.getStats() != null) {
+            String rest = params.substring(5);
+            for (me.khqled.event.stats.EventStats.Mode mode : me.khqled.event.stats.EventStats.Mode.values()) {
+                if (!rest.startsWith(mode.id + "_")) continue;
+                String stat = rest.substring(mode.id.length() + 1);
+                return me.khqled.event.stats.EventStats.format(mode, stat,
+                        plugin.getStats().snapshot(player.getUniqueId(), mode));
+            }
+            return "0";
+        }
 
         // Universal placeholder that works for both games
         if (params.equals("playername")) {
             if (player == null) return "";
-
-            // Check Tournament first
-            TournamentManager tournamentManager = plugin.getTournamentManager();
-            if (tournamentManager != null && tournamentManager.isRunning()) {
-                return formatTournamentPlayerName(player, tournamentManager);
+            // Game colour while in a round / duel team, else the normal core-coloured name
+            String color = plugin.gameColor(player);
+            if (color != null) return color + player.getName();
+            try {
+                return me.khqled.core.api.CoreAPI.getInstance().getColorAPI().getColoredName(player);
+            } catch (Throwable ex) {
+                return player.getName();
             }
-
-            // Check DBD
-            DBDManager dbdManager = plugin.getDbdManager();
-            if (dbdManager != null && dbdManager.isRunning()) {
-                return formatDBDPlayerName(player, dbdManager);
-            }
-
-            // Check HS
-            HSManager hsManager = plugin.getHsManager();
-            if (hsManager != null && hsManager.isRunning()) {
-                return formatHSPlayerName(player, hsManager);
-            }
-
-            // No game running, return normal name
-            return player.getName();
         }
 
         // Hide and Seek placeholders
@@ -183,58 +203,58 @@ public class EventPlaceholders extends PlaceholderExpansion {
             }
         }
 
-        // Tournament placeholders
-        if (params.startsWith("tournament_") || params.startsWith("tourney_")) {
-            TournamentManager tournamentManager = plugin.getTournamentManager();
-            if (tournamentManager == null) return "";
+        // Duel placeholders
+        if (params.startsWith("duel_") || params.startsWith("duels_")) {
+            DuelManager duelManager = plugin.getDuelManager();
+            if (duelManager == null) return "";
 
-            String param = params.replace("tournament_", "").replace("tourney_", "");
+            String param = params.replace("duel_", "").replace("duels_", "");
 
             switch (param) {
                 case "state":
-                    return tournamentManager.getState();
+                    return duelManager.getState();
 
                 case "red_players":
-                    return String.valueOf(tournamentManager.getRedTeamSize());
+                    return String.valueOf(duelManager.getRedTeamSize());
 
                 case "blue_players":
-                    return String.valueOf(tournamentManager.getBlueTeamSize());
+                    return String.valueOf(duelManager.getBlueTeamSize());
 
                 case "match_duration":
-                    return tournamentManager.getMatchDurationFormatted();
+                    return duelManager.getMatchDurationFormatted();
 
                 case "match_duration_seconds":
-                    return String.valueOf(tournamentManager.getMatchDurationSeconds());
+                    return String.valueOf(duelManager.getMatchDurationSeconds());
 
                 case "winner":
-                    return tournamentManager.getWinner();
+                    return duelManager.getWinner();
 
                 case "loser":
-                    return tournamentManager.getLoser();
+                    return duelManager.getLoser();
 
                 case "is_red":
-                    return player != null && tournamentManager.isRedTeam(player.getUniqueId()) ? "true" : "false";
+                    return player != null && duelManager.isRedTeam(player.getUniqueId()) ? "true" : "false";
 
                 case "is_blue":
-                    return player != null && tournamentManager.isBlueTeam(player.getUniqueId()) ? "true" : "false";
+                    return player != null && duelManager.isBlueTeam(player.getUniqueId()) ? "true" : "false";
 
                 case "is_spectator":
-                    return player != null && tournamentManager.isSpectator(player.getUniqueId()) ? "true" : "false";
+                    return player != null && duelManager.isSpectator(player.getUniqueId()) ? "true" : "false";
 
                 case "player_health":
                     if (player != null) {
-                        return String.valueOf(tournamentManager.getPlayerHealth(player.getUniqueId()));
+                        return String.valueOf(duelManager.getPlayerHealth(player.getUniqueId()));
                     }
                     return "0";
 
                 case "red_team_list":
-                    return formatTeamListWithHP(tournamentManager.getRedTeamPlayers(), tournamentManager);
+                    return formatTeamListWithHP(duelManager.getRedTeamPlayers(), duelManager);
 
                 case "blue_team_list":
-                    return formatTeamListWithHP(tournamentManager.getBlueTeamPlayers(), tournamentManager);
+                    return formatTeamListWithHP(duelManager.getBlueTeamPlayers(), duelManager);
 
                 case "is_running":
-                    return tournamentManager.isRunning() ? "true" : "false";
+                    return duelManager.isRunning() ? "true" : "false";
             }
         }
 
@@ -251,9 +271,9 @@ public class EventPlaceholders extends PlaceholderExpansion {
         StringBuilder hearts = new StringBuilder();
         for (int i = 1; i <= maxHealth; i++) {
             if (i <= health) {
-                hearts.append("§c❤"); // Red filled heart for current health
+                hearts.append("&c❤"); // Red filled heart for current health
             } else {
-                hearts.append("§7❤"); // Gray heart for lost health
+                hearts.append("&7❤"); // Gray heart for lost health
             }
         }
         return hearts.toString();
@@ -267,17 +287,17 @@ public class EventPlaceholders extends PlaceholderExpansion {
 
         // If spectator (dead), make it italic and gray
         if (isSpectator) {
-            return "§7§o" + name;
+            return "&7&o" + name;
         }
 
         // If hider and alive, make it yellow
         if (isHider) {
-            return "§e" + name;
+            return "&e" + name;
         }
 
         // If seeker, make it red
         if (isSeeker) {
-            return "§c" + name;
+            return "&c" + name;
         }
 
         // Default: return normal name
@@ -293,87 +313,87 @@ public class EventPlaceholders extends PlaceholderExpansion {
 
         // If escaped, make it green (alive and won)
         if (isEscaped) {
-            return "§a" + name;
+            return "&a" + name;
         }
 
         // If spectator (dead), make it italic and gray
         if (isSpectator) {
-            return "§7§o" + name;
+            return "&7&o" + name;
         }
 
         // If killer, make it red
         if (isKiller) {
-            return "§c" + name;
+            return "&c" + name;
         }
 
         // If survivor and alive, make it yellow
         if (isSurvivor) {
-            return "§e" + name;
+            return "&e" + name;
         }
 
         // Default: return normal name
         return name;
     }
 
-    private String formatTournamentPlayerName(Player player, TournamentManager tournamentManager) {
+    private String formatDuelPlayerName(Player player, DuelManager duelManager) {
         String name = player.getName();
-        boolean isSpectator = tournamentManager.isSpectator(player.getUniqueId());
-        boolean isRed = tournamentManager.isRedTeam(player.getUniqueId());
-        boolean isBlue = tournamentManager.isBlueTeam(player.getUniqueId());
+        boolean isSpectator = duelManager.isSpectator(player.getUniqueId());
+        boolean isRed = duelManager.isRedTeam(player.getUniqueId());
+        boolean isBlue = duelManager.isBlueTeam(player.getUniqueId());
 
         // If spectator (dead), make it italic and gray
         if (isSpectator) {
-            return "§7§o" + name;
+            return "&7&o" + name;
         }
 
         // If red team, make it red
         if (isRed) {
-            return "§c" + name;
+            return "&c" + name;
         }
 
         // If blue team, make it blue
         if (isBlue) {
-            return "§9" + name;
+            return "&9" + name;
         }
 
         // Default: return normal name
         return name;
     }
 
-    private String formatTeamListWithHP(java.util.List<String> playerNames, TournamentManager tournamentManager) {
+    private String formatTeamListWithHP(java.util.List<String> playerNames, DuelManager duelManager) {
         if (playerNames.isEmpty()) {
-            return "§7None";
+            return "&7None";
         }
 
         java.util.List<String> formattedPlayers = new java.util.ArrayList<>();
         for (String playerName : playerNames) {
             Player player = org.bukkit.Bukkit.getPlayer(playerName);
             if (player != null) {
-                int hp = tournamentManager.getPlayerHealth(player.getUniqueId());
-                // Show player name with HP hearts (e.g., "Steve §c❤❤❤❤❤❤❤❤❤❤")
-                String hearts = formatTournamentHealthHearts(hp);
+                int hp = duelManager.getPlayerHealth(player.getUniqueId());
+                // Show player name with HP hearts (e.g., "Steve &c❤❤❤❤❤❤❤❤❤❤")
+                String hearts = formatDuelHealthHearts(hp);
                 formattedPlayers.add(playerName + " " + hearts);
             } else {
                 // Player offline or not found
-                formattedPlayers.add(playerName + " §7(Offline)");
+                formattedPlayers.add(playerName + " &7(Offline)");
             }
         }
 
-        return String.join("§7, ", formattedPlayers);
+        return String.join("&7, ", formattedPlayers);
     }
 
-    private String formatTournamentHealthHearts(int health) {
+    private String formatDuelHealthHearts(int health) {
         // Health is out of 20 (minecraft default)
         int hearts = health / 2; // Convert to hearts (20 HP = 10 hearts)
         StringBuilder result = new StringBuilder();
 
         for (int i = 0; i < hearts; i++) {
-            result.append("§c❤");
+            result.append("&c❤");
         }
 
         // If odd health (half heart)
         if (health % 2 == 1) {
-            result.append("§c❥"); // Half heart symbol
+            result.append("&c❥"); // Half heart symbol
         }
 
         return result.toString();
